@@ -1,1 +1,270 @@
-i
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CAC Oke Itura Awoye</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f2f6fc;color:#17243a}
+header{background:#073b80;color:white;padding:22px 15px;text-align:center}
+.logo{font-size:42px}
+header h2{margin:8px 0}
+nav{display:flex;flex-wrap:wrap;justify-content:center;background:#052b60}
+nav button{background:transparent;color:white;border:0;padding:13px 10px;cursor:pointer}
+nav button:hover{background:#1764b5}
+main{max-width:950px;margin:20px auto;padding:15px}
+.card{background:white;border-radius:12px;padding:18px;margin:12px 0;box-shadow:0 3px 12px #0001}
+h2,h3{color:#073b80}
+input,textarea,select{width:100%;padding:12px;margin:7px 0;border:1px solid #ccd5e2;border-radius:7px}
+textarea{min-height:90px}
+.primary{background:#0756a8;color:white;border:0;padding:12px 18px;border-radius:7px;cursor:pointer}
+.secondary{background:#e5effb;color:#073b80;border:0;padding:10px;border-radius:7px;cursor:pointer}
+.hidden{display:none}
+.item{border-bottom:1px solid #ddd;padding:12px 0}
+.small{color:#66758a;font-size:13px}
+footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:35px}
+</style>
+</head>
+<body>
+
+<header>
+<div class="logo">🕊️ 📖</div>
+<h2>C.A.C OKE ITURA AWOYE</h2>
+<p>Welcome to our church family</p>
+</header>
+
+<nav>
+<button onclick="show('home')">Home</button>
+<button onclick="show('announcements')">Announcements</button>
+<button onclick="show('activities')">Activities</button>
+<button onclick="show('sermons')">Sermons</button>
+<button onclick="show('prayers')">Prayer</button>
+<button onclick="show('account')">My Account</button>
+<button onclick="show('admin')">Dashboard</button>
+</nav>
+
+<main>
+
+<section id="home">
+<div class="card">
+<h2>Welcome to C.A.C Oke Itura Awoye</h2>
+<p>Growing together in faith, love and the word of God.</p>
+<button class="primary" onclick="show('account')">Login / Register</button>
+</div>
+<div class="card">
+<h3>Our Church Activities</h3>
+<p>Join us for worship, prayer, fellowship and spiritual growth.</p>
+<button class="secondary" onclick="show('activities')">View Activities</button>
+</div>
+<div class="card">
+<h3>Live Service</h3>
+<p>Watch our church live broadcast.</p>
+<a id="liveLink" href="#" target="_blank">Open YouTube Live</a>
+</div>
+<div class="card">
+<h3>Giving and Donations</h3>
+<p>Support the work of God through giving.</p>
+<p>Contact the church administrator for official giving details.</p>
+</div>
+</section>
+
+<section id="account" class="hidden">
+<div class="card">
+<h2>Member Login</h2>
+<input id="loginEmail" type="email" placeholder="Email address">
+<input id="loginPassword" type="password" placeholder="Password">
+<button class="primary" onclick="login()">LOGIN</button>
+<p id="loginMessage"></p>
+</div>
+<div class="card">
+<h2>New Member Registration</h2>
+<input id="regName" placeholder="Full name">
+<input id="regEmail" type="email" placeholder="Email address">
+<input id="regPassword" type="password" placeholder="Create password">
+<button class="primary" onclick="register()">CREATE ACCOUNT</button>
+<p id="regMessage"></p>
+</div>
+<div class="card">
+<h3>Demonstration access</h3>
+<p class="small">Choose a demonstration role to preview the dashboards. These are not secure real accounts.</p>
+<select id="demoRole">
+<option value="Owner">Owner</option>
+<option value="Pastor">Pastor</option>
+<option value="Department Leader">Department Leader</option>
+<option value="Member">Member</option>
+</select>
+<button class="secondary" onclick="demoLogin()">Enter Demonstration</button>
+</div>
+</section>
+
+<section id="announcements" class="hidden">
+<div class="card"><h2>Church Announcements</h2><div id="announcementList"></div></div>
+</section>
+
+<section id="activities" class="hidden">
+<div class="card"><h2>Church Activities</h2><div id="activityList"></div></div>
+</section>
+
+<section id="sermons" class="hidden">
+<div class="card"><h2>Church Sermons</h2><div id="sermonList"></div></div>
+</section>
+
+<section id="prayers" class="hidden">
+<div class="card">
+<h2>Prayer Requests</h2>
+<textarea id="prayerText" placeholder="Write your prayer request"></textarea>
+<button class="primary" onclick="submitPrayer()">SUBMIT PRAYER</button>
+<p id="prayerMessage"></p>
+<div id="prayerList"></div>
+</div>
+</section>
+
+<section id="admin" class="hidden">
+<div class="card">
+<h2>Church Dashboard</h2>
+<p id="welcomeUser">Please log in first.</p>
+<button class="secondary" onclick="logout()">LOG OUT</button>
+</div>
+
+<div class="card">
+<h3>Create Announcement</h3>
+<input id="announcementInput" placeholder="Announcement title or message">
+<button class="primary" onclick="addPost('announcements','announcementInput')">PUBLISH ANNOUNCEMENT</button>
+</div>
+
+<div class="card">
+<h3>Add Church Activity</h3>
+<input id="activityInput" placeholder="Activity name and details">
+<button class="primary" onclick="addPost('activities','activityInput')">PUBLISH ACTIVITY</button>
+</div>
+
+<div class="card">
+<h3>Add Sermon</h3>
+<input id="sermonInput" placeholder="Sermon title or YouTube link">
+<button class="primary" onclick="addPost('sermons','sermonInput')">PUBLISH SERMON</button>
+</div>
+
+<div class="card">
+<h3>Department Management</h3>
+<input id="departmentInput" placeholder="Department name">
+<button class="primary" onclick="addDepartment()">ADD DEPARTMENT</button>
+<div id="departmentList"></div>
+</div>
+
+<div class="card">
+<h3>Church YouTube Live Link</h3>
+<input id="youtubeInput" placeholder="Paste YouTube live link">
+<button class="primary" onclick="saveLive()">SAVE LIVE LINK</button>
+</div>
+</section>
+
+</main>
+
+<footer>
+<strong>C.A.C OKE ITURA AWOYE</strong>
+<p>Faith • Love • Fellowship</p>
+<p>© 2026 Church Website</p>
+</footer>
+
+<script>
+const sections=['home','account','announcements','activities','sermons','prayers','admin'];
+let currentUser=null;
+
+function getData(key){
+return JSON.parse(localStorage.getItem(key)||'[]');
+}
+function saveData(key,value){
+localStorage.setItem(key,JSON.stringify(value));
+}
+function safe(s){
+return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function show(id){
+sections.forEach(s=>document.getElementById(s).classList.add('hidden'));
+document.getElementById(id).classList.remove('hidden');
+render();
+}
+function register(){
+let name=regName.value.trim(),email=regEmail.value.trim().toLowerCase(),password=regPassword.value;
+if(!name||!email||!password){regMessage.textContent='Complete all fields.';return}
+let users=getData('cacUsers');
+if(users.some(u=>u.email===email)){regMessage.textContent='Email already registered.';return}
+users.push({name,email,password,role:'Member'});
+saveData('cacUsers',users);
+regMessage.textContent='Registration saved on this device. You can now log in.';
+}
+function login(){
+let email=loginEmail.value.trim().toLowerCase(),password=loginPassword.value;
+let user=getData('cacUsers').find(u=>u.email===email&&u.password===password);
+if(!user){loginMessage.textContent='Incorrect email or password.';return}
+currentUser=user;show('admin');
+}
+function demoLogin(){
+currentUser={name:'Demonstration User',role:demoRole.value};
+show('admin');
+}
+function logout(){currentUser=null;show('home')}
+function canPublish(){
+return currentUser&&['Owner','Pastor'].includes(currentUser.role);
+}
+function addPost(type,inputId){
+if(!canPublish()){alert('Only Owner and Pastor can publish in this demonstration.');return}
+let input=document.getElementById(inputId),value=input.value.trim();
+if(!value){alert('Enter some content first.');return}
+let data=getData(type);
+data.unshift({text:value,date:new Date().toLocaleString()});
+saveData(type,data);input.value='';render();
+alert('Published in this demonstration.');
+}
+function submitPrayer(){
+let value=prayerText.value.trim();
+if(!value){prayerMessage.textContent='Please write your request.';return}
+let data=getData('prayers');
+data.unshift({text:value,date:new Date().toLocaleString()});
+saveData('prayers',data);
+prayerText.value='';
+prayerMessage.textContent='Your request was saved on this device.';
+render();
+}
+function addDepartment(){
+if(!canPublish()){alert('Owner or Pastor access required.');return}
+let value=departmentInput.value.trim();
+if(!value)return;
+let data=getData('departments');
+data.push(value);saveData('departments',data);
+departmentInput.value='';render();
+}
+function saveLive(){
+if(!canPublish()){alert('Owner or Pastor access required.');return}
+let link=youtubeInput.value.trim();
+if(!link)return;
+localStorage.setItem('cacLive',link);
+render();alert('Live link saved on this device.');
+}
+function renderList(key,id){
+let data=getData(key);
+document.getElementById(id).innerHTML=data.length?
+data.map(x=>`<div class="item"><strong>${safe(x.text)}</strong><p class="small">${safe(x.date)}</p></div>`).join(''):
+'<p>No posts yet.</p>';
+}
+function render(){
+renderList('announcements','announcementList');
+renderList('activities','activityList');
+renderList('sermons','sermonList');
+renderList('prayers','prayerList');
+document.getElementById('welcomeUser').textContent=currentUser?
+'Welcome, '+currentUser.name+' — Role: '+currentUser.role:
+'Please log in first.';
+document.getElementById('departmentList').innerHTML=getData('departments').map(s=>'<p>'+safe(s)+'</p>').join('');
+let link=localStorage.getItem('cacLive');
+if(link){
+liveLink.href=link;
+liveLink.textContent='Watch Church Live';
+}
+}
+show('home');
+</script>
+</body>
+</html>
