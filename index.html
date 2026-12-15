@@ -246,31 +246,41 @@ return String(value||'').replace(/[&<>"']/g,c=>({
 }[c]));
 }
 
+
 async function registerMember(){
-const name=el('regName').value.trim();
-const email=el('regEmail').value.trim();
-const password=el('regPassword').value;
+  const name=el('regName').value.trim();
+  const email=el('regEmail').value.trim();
+  const password=el('regPassword').value;
 
-if(!name||!email||!password){
-message('regMessage','Please complete all fields.');
-return;
+  if(!name||!email||!password){
+    message('regMessage','Please complete all fields.');
+    return;
+  }
+
+  if(password.length<8){
+    message('regMessage','Password must be at least 8 characters.');
+    return;
+  }
+
+  message('regMessage','Creating account...');
+
+  const {error}=await db.auth.signUp({
+    email,
+    password,
+    options:{
+      data:{full_name:name},
+      emailRedirectTo:'https://olasehindeo331-web.github.io/CAC-OKE-ITURA-AWOYE-ORO-/'
+    }
+  });
+
+  if(error){
+    message('regMessage',error.message);
+    return;
+  }
+
+  message('regMessage','Registration submitted. Check your email for a confirmation link.');
 }
 
-if(password.length<8){
-message('regMessage','Password must be at least 8 characters.');
-return;
-}
-
-message('regMessage','Creating account...');
-
-const {error}=await db.auth.signUp({
-email,password,options:{data:{full_name:name}}
-});
-
-if(error){message('regMessage',error.message);return}
-
-message('regMessage','Registration submitted. Check your email for a confirmation link.');
-}
 
 async function loginMember(){
 const email=el('loginEmail').value.trim();
