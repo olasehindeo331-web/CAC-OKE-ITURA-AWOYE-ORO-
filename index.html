@@ -44,6 +44,7 @@ footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:
 <button onclick="showPage('prayers')">Prayer</button>
 <button onclick="showPage('testimonies')">Testimonies</button>
 <button onclick="showPage('donations')">Donations</button>
+<button onclick="showPage('notifications')">Notifications</button>
 <button onclick="showPage('account')">Login / Register</button>
 <button onclick="showPage('profile')">My Profile</button>
 <button onclick="showPage('dashboard')">Dashboard</button>
@@ -188,6 +189,15 @@ footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:
 </div>
 </section>
 
+<section id="notifications" class="hidden">
+<div class="card">
+<h2>Church Notifications</h2>
+<p>Important messages from C.A.C Oke Itura Awoye.</p>
+<button class="secondary" onclick="loadNotifications()">REFRESH NOTIFICATIONS</button>
+<div id="notificationList">Loading notifications...</div>
+</div>
+</section>
+
 <section id="dashboard" class="hidden">
 <div class="card">
 <h2>Church Dashboard</h2>
@@ -196,6 +206,14 @@ footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:
 </div>
 
 <div id="adminTools" class="hidden">
+<div class="card">
+<h3>Send Church Notification</h3>
+<input id="notificationTitle" placeholder="Notification title">
+<textarea id="notificationMessage" placeholder="Write your church notification"></textarea>
+<button class="primary" onclick="sendNotification()">SEND NOTIFICATION</button>
+<p id="sendNotificationMessage" class="notice"></p>
+</div>
+
 <div class="card">
 <h3>Publish Announcement</h3>
 <input id="announcementTitle" placeholder="Announcement title">
@@ -315,7 +333,7 @@ let currentUser=null;
 let currentRole='member';
 let currentDepartment='';
 
-const pages=['home','account','profile','announcements','activities','sermons','prayers','testimonies','donations','dashboard'];
+const pages=['home','account','profile','announcements','activities','sermons','prayers','testimonies','donations','notifications','dashboard'];
 
 function el(id){return document.getElementById(id)}
 function message(id,text){el(id).textContent=text}
@@ -339,6 +357,7 @@ if(page==='donations'){
 loadDonationForm();
 loadMyDonations();
 }
+if(page==='notifications')loadNotifications();
 }
 
 async function registerMember(){
@@ -730,6 +749,79 @@ return;
 }
 alert('Donation record updated.');
 loadAllDonations();
+}
+
+/* CHURCH NOTIFICATIONS */
+
+async function loadNotifications(){
+const {data:{user}}=await db.auth.getUser();
+
+if(!user){
+el('notificationList').textContent='Please log in to view church notifications.';
+return;
+}
+
+el('notificationList').textContent='Loading notifications...';
+
+const {data,error}=await db.from('notifications')
+.select('title,message,created_at')
+.order('created_at',{ascending:false});
+
+if(error){
+el('notificationList').textContent='Could not load notifications: '+error.message;
+return;
+}
+
+if(!data?.length){
+el('notificationList').textContent='No church notifications yet.';
+return;
+}
+
+el('notificationList').innerHTML=data.map(x=>`
+<div class="item">
+<h3>${escapeHTML(x.title)}</h3>
+<p>${escapeHTML(x.message)}</p>
+<span class="small">Sent: ${escapeHTML(new Date(x.created_at).toLocaleString())}</span>
+</div>`).join('');
+}
+
+async function sendNotification(){
+if(!['owner','pastor'].includes(currentRole)){
+message('sendNotificationMessage','Only the Owner or Pastor can send notifications.');
+return;
+}
+
+const {data:{user}}=await db.auth.getUser();
+
+if(!user){
+message('sendNotificationMessage','Please log in again.');
+return;
+}
+
+const title=el('notificationTitle').value.trim();
+const notificationText=el('notificationMessage').value.trim();
+
+if(!title||!notificationText){
+message('sendNotificationMessage','Enter a title and notification message.');
+return;
+}
+
+message('sendNotificationMessage','Sending notification...');
+
+const {error}=await db.from('notifications').insert({
+title,
+message:notificationText,
+created_by:user.id
+});
+
+if(error){
+message('sendNotificationMessage','Could not send notification: '+error.message);
+return;
+}
+
+el('notificationTitle').value='';
+el('notificationMessage').value='';
+message('sendNotificationMessage','Church notification sent successfully!');
 }
 
 /* CHURCH PUBLISHING */
