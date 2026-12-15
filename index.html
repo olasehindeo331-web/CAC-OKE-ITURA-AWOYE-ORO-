@@ -4,8 +4,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CAC Oke Itura Awoye</title>
+<title>C.A.C Oke Itura Awoye</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial,sans-serif;background:#f1f5fb;color:#17243a}
@@ -20,6 +21,7 @@ input,textarea,select{width:100%;padding:13px;margin:8px 0;border:1px solid #ccd
 textarea{min-height:100px}
 button.primary{background:#0756a8;color:white;border:0;padding:12px 18px;border-radius:7px;cursor:pointer}
 button.secondary{background:#e5effb;color:#073b80;border:0;padding:10px;border-radius:7px;cursor:pointer}
+button.danger{background:#a52626;color:white;border:0;padding:9px;border-radius:7px}
 .hidden{display:none}
 .item{border-bottom:1px solid #ddd;padding:12px 0;overflow-wrap:anywhere}
 .small{color:#66758a;font-size:13px}
@@ -27,6 +29,7 @@ button.secondary{background:#e5effb;color:#073b80;border:0;padding:10px;border-r
 footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:35px}
 </style>
 </head>
+
 <body>
 
 <header>
@@ -140,6 +143,7 @@ footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:
 </div>
 
 <div id="adminTools" class="hidden">
+
 <div class="card">
 <h3>Publish Announcement</h3>
 <input id="announcementTitle" placeholder="Announcement title">
@@ -163,6 +167,39 @@ footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:
 <textarea id="sermonDescription" placeholder="Sermon description"></textarea>
 <button class="primary" onclick="publishSermon()">PUBLISH SERMON</button>
 </div>
+
+</div>
+
+<div id="ownerTools" class="hidden">
+
+<div class="card">
+<h3>Department Management</h3>
+<p>Appoint or reassign a department leader using their Supabase User UID.</p>
+
+<input id="leaderUID" placeholder="Department leader User UID">
+
+<select id="leaderDepartment">
+<option value="">Choose Department</option>
+<option value="Choir">Choir</option>
+<option value="Ushering">Ushering</option>
+<option value="Youth">Youth</option>
+<option value="Evangelism">Evangelism</option>
+<option value="Prayer Band">Prayer Band</option>
+<option value="Media">Media</option>
+<option value="Sunday School">Sunday School</option>
+<option value="Welfare">Welfare</option>
+</select>
+
+<button class="primary" onclick="appointLeader()">APPOINT / CHANGE LEADER</button>
+<p id="departmentMessage" class="notice"></p>
+</div>
+
+<div class="card">
+<h3>Current Department Leaders</h3>
+<button class="secondary" onclick="loadDepartmentLeaders()">REFRESH LIST</button>
+<div id="leaderList">Tap refresh to load leaders.</div>
+</div>
+
 </div>
 </section>
 
@@ -183,7 +220,10 @@ const db=window.supabase.createClient(
 let currentUser=null;
 let currentRole='member';
 
-const pages=['home','account','profile','announcements','activities','sermons','prayers','dashboard'];
+const pages=[
+'home','account','profile','announcements',
+'activities','sermons','prayers','dashboard'
+];
 
 function el(id){return document.getElementById(id)}
 function message(id,text){el(id).textContent=text}
@@ -201,7 +241,8 @@ if(page==='sermons')loadSermons();
 
 function escapeHTML(value){
 return String(value||'').replace(/[&<>"']/g,c=>({
-'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+'&':'&amp;','<':'&lt;','>':'&gt;',
+'"':'&quot;',"'":'&#39;'
 }[c]));
 }
 
@@ -214,6 +255,7 @@ if(!name||!email||!password){
 message('regMessage','Please complete all fields.');
 return;
 }
+
 if(password.length<8){
 message('regMessage','Password must be at least 8 characters.');
 return;
@@ -250,29 +292,43 @@ const {data:{user}}=await db.auth.getUser();
 currentUser=user;
 
 if(!user){
+currentRole='member';
 message('userInfo','Please log in to access your dashboard.');
 el('adminTools').classList.add('hidden');
+el('ownerTools').classList.add('hidden');
 return;
 }
 
 const {data:roles,error}=await db.from('user_roles')
-.select('role,department').eq('user_id',user.id);
+.select('role,department')
+.eq('user_id',user.id)
+.order('id',{ascending:true});
 
 if(error){
 message('userInfo','Logged in. Could not load your role.');
-el('adminTools').classList.add('hidden');
 return;
 }
 
-currentRole=roles?.[0]?.role||'member';
+currentRole=roles?.some(x=>x.role==='owner')?'owner':
+roles?.some(x=>x.role==='pastor')?'pastor':
+roles?.some(x=>x.role==='department_leader')?'department_leader':'member';
+
+const department=roles?.find(x=>x.department)?.department||'';
 
 message('userInfo','Email: '+user.email+' | Role: '+currentRole+
-(roles?.[0]?.department?' | Department: '+roles[0].department:''));
+(department?' | Department: '+department:''));
 
 if(['owner','pastor'].includes(currentRole)){
 el('adminTools').classList.remove('hidden');
 }else{
 el('adminTools').classList.add('hidden');
+}
+
+if(currentRole==='owner'){
+el('ownerTools').classList.remove('hidden');
+loadDepartmentLeaders();
+}else{
+el('ownerTools').classList.add('hidden');
 }
 }
 
@@ -288,7 +344,6 @@ return;
 
 currentUser=user;
 message('profileStatus','Your member information');
-
 el('profileEmail').value=user.email||'';
 
 const {data,error}=await db.from('profiles')
@@ -414,6 +469,7 @@ return;
 }
 
 const request=el('prayerText').value.trim();
+
 if(!request){
 message('prayerMessage','Please write your prayer request.');
 return;
@@ -433,6 +489,7 @@ message('prayerMessage','Your prayer request has been submitted.');
 
 async function canPublish(){
 const {data:{user}}=await db.auth.getUser();
+
 if(!user){alert('Please log in first.');return false}
 
 const {data,error}=await db.from('user_roles')
@@ -444,6 +501,7 @@ if(!data.some(x=>['owner','pastor'].includes(x.role))){
 alert('You do not have publishing permission.');
 return false;
 }
+
 currentUser=user;
 return true;
 }
@@ -453,6 +511,7 @@ if(!await canPublish())return;
 
 const title=el('announcementTitle').value.trim();
 const content=el('announcementContent').value.trim();
+
 if(!title){alert('Enter a title.');return}
 
 const {error}=await db.from('announcements').insert({
@@ -493,6 +552,7 @@ async function publishSermon(){
 if(!await canPublish())return;
 
 const title=el('sermonTitle').value.trim();
+
 if(!title){alert('Enter a sermon title.');return}
 
 const {error}=await db.from('sermons').insert({
@@ -512,11 +572,128 @@ alert('Sermon published.');
 loadSermons();
 }
 
+async function appointLeader(){
+if(currentRole!=='owner'){
+message('departmentMessage','Only the Owner can appoint department leaders.');
+return;
+}
+
+const uid=el('leaderUID').value.trim();
+const department=el('leaderDepartment').value;
+
+if(!uid||!department){
+message('departmentMessage','Enter the User UID and choose a department.');
+return;
+}
+
+if(uid===currentUser.id){
+message('departmentMessage','You cannot assign yourself as a department leader.');
+return;
+}
+
+message('departmentMessage','Checking account...');
+
+const {data:existing,error:readError}=await db.from('user_roles')
+.select('id,role')
+.eq('user_id',uid);
+
+if(readError){
+message('departmentMessage','Could not check account: '+readError.message);
+return;
+}
+
+if(existing?.some(x=>x.role==='owner')){
+message('departmentMessage','The Owner account cannot be reassigned.');
+return;
+}
+
+const existingRole=existing?.find(x=>
+x.role==='member'||x.role==='department_leader'
+);
+
+if(existingRole){
+const {error}=await db.from('user_roles')
+.update({role:'department_leader',department})
+.eq('id',existingRole.id);
+
+if(error){
+message('departmentMessage','Could not update: '+error.message);
+return;
+}
+}else if(!existing?.length){
+const {error}=await db.from('user_roles').insert({
+user_id:uid,
+role:'department_leader',
+department
+});
+
+if(error){
+message('departmentMessage','Could not appoint leader: '+error.message);
+return;
+}
+}else{
+message('departmentMessage','This account already has another administrative role. Review it before changing it.');
+return;
+}
+
+el('leaderUID').value='';
+el('leaderDepartment').value='';
+message('departmentMessage','Department leader appointed successfully!');
+loadDepartmentLeaders();
+}
+
+async function loadDepartmentLeaders(){
+if(currentRole!=='owner')return;
+
+const {data,error}=await db.from('user_roles')
+.select('id,user_id,department')
+.eq('role','department_leader')
+.order('id',{ascending:true});
+
+if(error){
+el('leaderList').textContent='Could not load leaders: '+error.message;
+return;
+}
+
+if(!data?.length){
+el('leaderList').textContent='No department leaders appointed yet.';
+return;
+}
+
+el('leaderList').innerHTML=data.map(x=>`
+<div class="item">
+<strong>${escapeHTML(x.department||'Department not selected')}</strong>
+<p class="small">User UID: ${escapeHTML(x.user_id)}</p>
+<button class="danger" onclick="removeLeader(${Number(x.id)})">REMOVE LEADER</button>
+</div>`).join('');
+}
+
+async function removeLeader(id){
+if(currentRole!=='owner'){
+alert('Only the Owner can remove leaders.');
+return;
+}
+
+if(!confirm('Remove this department leader?'))return;
+
+const {error}=await db.from('user_roles')
+.delete().eq('id',id).eq('role','department_leader');
+
+if(error){
+alert('Could not remove leader: '+error.message);
+return;
+}
+
+alert('Department leader removed.');
+loadDepartmentLeaders();
+}
+
 db.auth.onAuthStateChange((event,session)=>{
 currentUser=session?.user||null;
 });
 
 showPage('home');
 </script>
+
 </body>
 </html>
