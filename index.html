@@ -43,6 +43,7 @@ footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:
 <button onclick="showPage('sermons')">Sermons</button>
 <button onclick="showPage('prayers')">Prayer</button>
 <button onclick="showPage('testimonies')">Testimonies</button>
+<button onclick="showPage('donations')">Donations</button>
 <button onclick="showPage('account')">Login / Register</button>
 <button onclick="showPage('profile')">My Profile</button>
 <button onclick="showPage('dashboard')">Dashboard</button>
@@ -152,6 +153,41 @@ footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:
 </div>
 </section>
 
+<section id="donations" class="hidden">
+<div class="card">
+<h2>Donations & Offerings</h2>
+<p>Support the work of God through your giving.</p>
+<p class="notice">Please make your payment through an official church payment channel. Enter your payment reference below after making payment. Do not enter your bank PIN or password here.</p>
+
+<label>Full Name</label>
+<input id="donationName" placeholder="Your full name">
+
+<label>Donation Type</label>
+<select id="donationType">
+<option value="">Choose donation type</option>
+<option value="Offering">Offering</option>
+<option value="Tithe">Tithe</option>
+<option value="Building Fund">Building Fund</option>
+<option value="Other">Other</option>
+</select>
+
+<label>Amount (₦)</label>
+<input id="donationAmount" type="number" min="1" step="0.01" placeholder="Enter amount">
+
+<label>Payment Reference (if available)</label>
+<input id="donationReference" placeholder="Enter your payment reference">
+
+<button class="primary" onclick="submitDonation()">SUBMIT DONATION RECORD</button>
+<p id="donationMessage" class="notice">Please log in before submitting.</p>
+</div>
+
+<div class="card">
+<h3>My Donation Records</h3>
+<button class="secondary" onclick="loadMyDonations()">REFRESH MY RECORDS</button>
+<div id="myDonationList">Log in to view your records.</div>
+</div>
+</section>
+
 <section id="dashboard" class="hidden">
 <div class="card">
 <h2>Church Dashboard</h2>
@@ -189,6 +225,13 @@ footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:
 <p>Review submitted testimonies before they appear publicly.</p>
 <button class="secondary" onclick="loadPendingTestimonies()">REFRESH TESTIMONIES</button>
 <div id="pendingTestimonyList">Loading...</div>
+</div>
+
+<div class="card">
+<h3>Donation Records</h3>
+<p>View and update members' donation records.</p>
+<button class="secondary" onclick="loadAllDonations()">REFRESH DONATIONS</button>
+<div id="allDonationList">Tap refresh to load donation records.</div>
 </div>
 </div>
 
@@ -272,7 +315,7 @@ let currentUser=null;
 let currentRole='member';
 let currentDepartment='';
 
-const pages=['home','account','profile','announcements','activities','sermons','prayers','testimonies','dashboard'];
+const pages=['home','account','profile','announcements','activities','sermons','prayers','testimonies','donations','dashboard'];
 
 function el(id){return document.getElementById(id)}
 function message(id,text){el(id).textContent=text}
@@ -292,6 +335,10 @@ if(page==='home'||page==='announcements')loadAnnouncements();
 if(page==='home'||page==='activities')loadEvents();
 if(page==='sermons')loadSermons();
 if(page==='home'||page==='testimonies')loadApprovedTestimonies();
+if(page==='donations'){
+loadDonationForm();
+loadMyDonations();
+}
 }
 
 async function registerMember(){
@@ -353,6 +400,7 @@ message('userInfo','Email: '+user.email+' | Role: '+currentRole+
 if(['owner','pastor'].includes(currentRole)){
 el('adminTools').classList.remove('hidden');
 loadPendingTestimonies();
+loadAllDonations();
 }
 
 if(currentRole==='owner'){
@@ -470,26 +518,17 @@ if(testimony.length>5000){
 message('testimonyMessage','Please keep your testimony under 5,000 characters.');
 return;
 }
-
 message('testimonyMessage','Submitting your testimony...');
-
 const {data:profile}=await db.from('profiles')
 .select('full_name').eq('id',user.id).maybeSingle();
-
 const full_name=profile?.full_name||user.user_metadata?.full_name||'Church Member';
-
 const {error}=await db.from('testimonies').insert({
-user_id:user.id,
-full_name,
-testimony,
-status:'pending'
+user_id:user.id,full_name,testimony,status:'pending'
 });
-
 if(error){
 message('testimonyMessage','Could not submit: '+error.message);
 return;
 }
-
 el('testimonyText').value='';
 message('testimonyMessage','Thank you! Your testimony has been submitted for review.');
 }
@@ -499,42 +538,34 @@ const {data,error}=await db.from('testimonies')
 .select('full_name,testimony,created_at')
 .eq('status','approved')
 .order('created_at',{ascending:false});
-
 if(error){
 el('testimonyList').textContent='Could not load testimonies.';
 el('homeTestimonies').textContent='Could not load testimonies.';
 return;
 }
-
 const html=data?.length?data.map(x=>`
 <div class="item">
 <strong>${escapeHTML(x.full_name)}</strong>
 <p>${escapeHTML(x.testimony)}</p>
 <span class="small">${escapeHTML(x.created_at)}</span>
 </div>`).join(''):'No approved testimonies yet.';
-
 el('testimonyList').innerHTML=html;
 el('homeTestimonies').innerHTML=html;
 }
 
 async function loadPendingTestimonies(){
 if(!['owner','pastor'].includes(currentRole))return;
-
 const {data,error}=await db.from('testimonies')
 .select('id,full_name,testimony,created_at')
-.eq('status','pending')
-.order('created_at',{ascending:true});
-
+.eq('status','pending').order('created_at',{ascending:true});
 if(error){
 el('pendingTestimonyList').textContent='Could not load: '+error.message;
 return;
 }
-
 if(!data?.length){
 el('pendingTestimonyList').textContent='No pending testimonies.';
 return;
 }
-
 el('pendingTestimonyList').innerHTML=data.map(x=>`
 <div class="item">
 <strong>${escapeHTML(x.full_name)}</strong>
@@ -551,31 +582,157 @@ if(!['owner','pastor'].includes(currentRole)){
 alert('Only the Owner or Pastor can review testimonies.');
 return;
 }
-
 const action=status==='approved'?'approve':'reject';
 if(!confirm('Are you sure you want to '+action+' this testimony?'))return;
-
 const {data:{user}}=await db.auth.getUser();
 if(!user){alert('Please log in again.');return;}
-
 const {error}=await db.from('testimonies')
-.update({
-status,
-reviewed_by:user.id,
-reviewed_at:new Date().toISOString()
-})
-.eq('id',id)
-.eq('status','pending');
-
+.update({status,reviewed_by:user.id,reviewed_at:new Date().toISOString()})
+.eq('id',id).eq('status','pending');
 if(error){
 alert('Could not update testimony: '+error.message);
 return;
 }
-
 alert('Testimony '+action+'d successfully.');
 loadPendingTestimonies();
 loadApprovedTestimonies();
 }
+
+/* DONATIONS */
+
+async function loadDonationForm(){
+const {data:{user}}=await db.auth.getUser();
+if(!user){
+message('donationMessage','Please log in before submitting a donation record.');
+return;
+}
+currentUser=user;
+const {data:profile}=await db.from('profiles')
+.select('full_name').eq('id',user.id).maybeSingle();
+el('donationName').value=profile?.full_name||user.user_metadata?.full_name||'';
+message('donationMessage','You are logged in. Complete the donation details below.');
+}
+
+async function submitDonation(){
+const {data:{user}}=await db.auth.getUser();
+if(!user){
+message('donationMessage','Please log in before submitting.');
+showPage('account');
+return;
+}
+const full_name=el('donationName').value.trim();
+const donation_type=el('donationType').value;
+const amount=Number(el('donationAmount').value);
+const payment_reference=el('donationReference').value.trim()||null;
+
+if(!full_name||!donation_type||!Number.isFinite(amount)||amount<=0){
+message('donationMessage','Enter your name, choose a donation type and enter a valid amount.');
+return;
+}
+
+message('donationMessage','Submitting donation record...');
+
+const {error}=await db.from('donations').insert({
+user_id:user.id,
+full_name,
+donation_type,
+amount,
+payment_reference,
+payment_status:'pending'
+});
+
+if(error){
+message('donationMessage','Could not submit: '+error.message);
+return;
+}
+
+el('donationAmount').value='';
+el('donationReference').value='';
+el('donationType').value='';
+message('donationMessage','Donation record submitted successfully. It is awaiting confirmation.');
+loadMyDonations();
+}
+
+async function loadMyDonations(){
+const {data:{user}}=await db.auth.getUser();
+if(!user){
+el('myDonationList').textContent='Please log in to view your donation records.';
+return;
+}
+const {data,error}=await db.from('donations')
+.select('donation_type,amount,payment_reference,payment_status,created_at')
+.eq('user_id',user.id)
+.order('created_at',{ascending:false});
+
+if(error){
+el('myDonationList').textContent='Could not load records: '+error.message;
+return;
+}
+if(!data?.length){
+el('myDonationList').textContent='No donation records yet.';
+return;
+}
+el('myDonationList').innerHTML=data.map(x=>`
+<div class="item">
+<strong>${escapeHTML(x.donation_type)}</strong>
+<p>Amount: ₦${Number(x.amount).toLocaleString('en-NG')}</p>
+<p>Reference: ${escapeHTML(x.payment_reference||'Not provided')}</p>
+<p>Status: <strong>${escapeHTML(x.payment_status.toUpperCase())}</strong></p>
+<span class="small">${escapeHTML(x.created_at)}</span>
+</div>`).join('');
+}
+
+async function loadAllDonations(){
+if(!['owner','pastor'].includes(currentRole))return;
+
+const {data,error}=await db.from('donations')
+.select('id,user_id,full_name,donation_type,amount,payment_reference,payment_status,created_at')
+.order('created_at',{ascending:false});
+
+if(error){
+el('allDonationList').textContent='Could not load donations: '+error.message;
+return;
+}
+if(!data?.length){
+el('allDonationList').textContent='No donation records yet.';
+return;
+}
+
+el('allDonationList').innerHTML=data.map(x=>`
+<div class="item">
+<strong>${escapeHTML(x.full_name)}</strong>
+<p>Type: ${escapeHTML(x.donation_type)}</p>
+<p>Amount: ₦${Number(x.amount).toLocaleString('en-NG')}</p>
+<p>Reference: ${escapeHTML(x.payment_reference||'Not provided')}</p>
+<p>Status: <strong>${escapeHTML(x.payment_status.toUpperCase())}</strong></p>
+<span class="small">${escapeHTML(x.created_at)}</span>
+<br><br>
+<button class="success" onclick="updateDonation(${Number(x.id)},'confirmed')">CONFIRM</button>
+<button class="danger" onclick="updateDonation(${Number(x.id)},'rejected')">REJECT</button>
+</div>`).join('');
+}
+
+async function updateDonation(id,status){
+if(!['owner','pastor'].includes(currentRole)){
+alert('Only the Owner or Pastor can update donation records.');
+return;
+}
+const action=status==='confirmed'?'confirm':'reject';
+if(!confirm('Are you sure you want to '+action+' this donation record?'))return;
+
+const {error}=await db.from('donations')
+.update({payment_status:status})
+.eq('id',id);
+
+if(error){
+alert('Could not update donation: '+error.message);
+return;
+}
+alert('Donation record updated.');
+loadAllDonations();
+}
+
+/* CHURCH PUBLISHING */
 
 async function canPublish(){
 const {data:{user}}=await db.auth.getUser();
