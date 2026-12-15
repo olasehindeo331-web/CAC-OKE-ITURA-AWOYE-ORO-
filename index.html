@@ -5,21 +5,18 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CAC Oke Itura Awoye</title>
-
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial,sans-serif;background:#f1f5fb;color:#17243a}
 header{background:#073b80;color:white;text-align:center;padding:25px 12px}
 .logo{font-size:42px}
-header h2{margin:8px}
 nav{display:flex;flex-wrap:wrap;justify-content:center;background:#052b60}
 nav button{background:transparent;color:white;border:0;padding:13px 10px;cursor:pointer}
 main{max-width:950px;margin:20px auto;padding:12px}
 .card{background:white;border-radius:12px;padding:18px;margin:13px 0;box-shadow:0 3px 12px #0001}
 h2,h3{color:#073b80}
-input,textarea{width:100%;padding:13px;margin:8px 0;border:1px solid #ccd5e2;border-radius:7px}
+input,textarea,select{width:100%;padding:13px;margin:8px 0;border:1px solid #ccd5e2;border-radius:7px}
 textarea{min-height:100px}
 button.primary{background:#0756a8;color:white;border:0;padding:12px 18px;border-radius:7px;cursor:pointer}
 button.secondary{background:#e5effb;color:#073b80;border:0;padding:10px;border-radius:7px;cursor:pointer}
@@ -30,12 +27,11 @@ button.secondary{background:#e5effb;color:#073b80;border:0;padding:10px;border-r
 footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:35px}
 </style>
 </head>
-
 <body>
 
 <header>
 <div class="logo">🕊️ 📖</div>
-<h2>C.A.C OKE ITURA AWOYE</h2>
+<h2 style="color:white">C.A.C OKE ITURA AWOYE</h2>
 <p>Faith • Love • Fellowship</p>
 </header>
 
@@ -46,6 +42,7 @@ footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:
 <button onclick="showPage('sermons')">Sermons</button>
 <button onclick="showPage('prayers')">Prayer</button>
 <button onclick="showPage('account')">Login / Register</button>
+<button onclick="showPage('profile')">My Profile</button>
 <button onclick="showPage('dashboard')">Dashboard</button>
 </nav>
 
@@ -57,12 +54,10 @@ footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:
 <p>Welcome to C.A.C Oke Itura Awoye. Join us in worship, prayer and fellowship.</p>
 <button class="primary" onclick="showPage('account')">MEMBER LOGIN</button>
 </div>
-
 <div class="card">
 <h3>Church Announcements</h3>
 <div id="homeAnnouncements">Loading...</div>
 </div>
-
 <div class="card">
 <h3>Church Activities</h3>
 <div id="homeActivities">Loading...</div>
@@ -78,13 +73,30 @@ footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:
 <button class="primary" onclick="registerMember()">CREATE ACCOUNT</button>
 <p id="regMessage" class="notice"></p>
 </div>
-
 <div class="card">
 <h2>Member Login</h2>
 <input id="loginEmail" type="email" placeholder="Email address">
 <input id="loginPassword" type="password" placeholder="Password">
 <button class="primary" onclick="loginMember()">LOGIN</button>
 <p id="loginMessage" class="notice"></p>
+</div>
+</section>
+
+<section id="profile" class="hidden">
+<div class="card">
+<h2>My Member Profile</h2>
+<p id="profileStatus" class="notice">Loading profile...</p>
+<label>Full Name</label>
+<input id="profileName" placeholder="Your full name">
+<label>Email Address</label>
+<input id="profileEmail" type="email" readonly>
+<label>Preferred Language</label>
+<select id="profileLanguage">
+<option value="en">English</option>
+<option value="yo">Yoruba</option>
+</select>
+<button class="primary" onclick="saveProfile()">SAVE PROFILE</button>
+<p id="profileMessage" class="notice"></p>
 </div>
 </section>
 
@@ -128,7 +140,6 @@ footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:
 </div>
 
 <div id="adminTools" class="hidden">
-
 <div class="card">
 <h3>Publish Announcement</h3>
 <input id="announcementTitle" placeholder="Announcement title">
@@ -152,7 +163,6 @@ footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:
 <textarea id="sermonDescription" placeholder="Sermon description"></textarea>
 <button class="primary" onclick="publishSermon()">PUBLISH SERMON</button>
 </div>
-
 </div>
 </section>
 
@@ -165,326 +175,348 @@ footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:
 </footer>
 
 <script>
-const db = window.supabase.createClient(
-  'https://rkfztcaxlnapmgfzfkcs.supabase.co',
-  'sb_publishable_dnDX3runz9eWLK8my9Bs_A_ByegjdIH'
+const db=window.supabase.createClient(
+'https://rkfztcaxlnapmgfzfkcs.supabase.co',
+'sb_publishable_dnDX3runz9eWLK8my9Bs_A_ByegjdIH'
 );
 
-let currentUser = null;
-let currentRole = 'member';
+let currentUser=null;
+let currentRole='member';
 
-const pages = [
-'home','account','announcements',
-'activities','sermons','prayers','dashboard'
-];
+const pages=['home','account','profile','announcements','activities','sermons','prayers','dashboard'];
 
-function el(id){
-  return document.getElementById(id);
-}
-
-function message(id,text){
-  el(id).textContent = text;
-}
+function el(id){return document.getElementById(id)}
+function message(id,text){el(id).textContent=text}
 
 function showPage(page){
-  pages.forEach(p=>el(p).classList.add('hidden'));
-  el(page).classList.remove('hidden');
-  if(page==='dashboard') loadAccount();
-  if(page==='home'||page==='announcements') loadAnnouncements();
-  if(page==='home'||page==='activities') loadEvents();
-  if(page==='sermons') loadSermons();
+pages.forEach(p=>el(p).classList.add('hidden'));
+el(page).classList.remove('hidden');
+
+if(page==='dashboard')loadAccount();
+if(page==='profile')loadProfile();
+if(page==='home'||page==='announcements')loadAnnouncements();
+if(page==='home'||page==='activities')loadEvents();
+if(page==='sermons')loadSermons();
 }
 
 function escapeHTML(value){
-  return String(value||'').replace(/[&<>"']/g,c=>({
-    '&':'&amp;','<':'&lt;','>':'&gt;',
-    '"':'&quot;',"'":'&#39;'
-  }[c]));
+return String(value||'').replace(/[&<>"']/g,c=>({
+'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+}[c]));
 }
 
 async function registerMember(){
-  const name=el('regName').value.trim();
-  const email=el('regEmail').value.trim();
-  const password=el('regPassword').value;
+const name=el('regName').value.trim();
+const email=el('regEmail').value.trim();
+const password=el('regPassword').value;
 
-  if(!name||!email||!password){
-    message('regMessage','Please complete all fields.');
-    return;
-  }
+if(!name||!email||!password){
+message('regMessage','Please complete all fields.');
+return;
+}
+if(password.length<8){
+message('regMessage','Password must be at least 8 characters.');
+return;
+}
 
-  if(password.length<8){
-    message('regMessage','Password must be at least 8 characters.');
-    return;
-  }
+message('regMessage','Creating account...');
 
-  message('regMessage','Creating your account...');
+const {error}=await db.auth.signUp({
+email,password,options:{data:{full_name:name}}
+});
 
-  const {data,error}=await db.auth.signUp({
-    email,
-    password,
-    options:{
-      data:{full_name:name}
-    }
-  });
+if(error){message('regMessage',error.message);return}
 
-  if(error){
-    message('regMessage',error.message);
-    return;
-  }
-
-  message('regMessage',
-    'Registration submitted. Check your email for a confirmation link if email confirmation is enabled.'
-  );
+message('regMessage','Registration submitted. Check your email for a confirmation link.');
 }
 
 async function loginMember(){
-  const email=el('loginEmail').value.trim();
-  const password=el('loginPassword').value;
+const email=el('loginEmail').value.trim();
+const password=el('loginPassword').value;
 
-  message('loginMessage','Signing in...');
+message('loginMessage','Signing in...');
 
-  const {data,error}=await db.auth.signInWithPassword({
-    email,password
-  });
+const {data,error}=await db.auth.signInWithPassword({email,password});
 
-  if(error){
-    message('loginMessage',error.message);
-    return;
-  }
+if(error){message('loginMessage',error.message);return}
 
-  currentUser=data.user;
-  await loadAccount();
-  showPage('dashboard');
+currentUser=data.user;
+await loadAccount();
+showPage('dashboard');
 }
 
 async function loadAccount(){
-  const {data:{user}}=await db.auth.getUser();
-  currentUser=user;
+const {data:{user}}=await db.auth.getUser();
+currentUser=user;
 
-  if(!user){
-    message('userInfo','Please log in to access your dashboard.');
-    el('adminTools').classList.add('hidden');
-    return;
-  }
+if(!user){
+message('userInfo','Please log in to access your dashboard.');
+el('adminTools').classList.add('hidden');
+return;
+}
 
-  const {data:roles,error}=await db
-    .from('user_roles')
-    .select('role,department')
-    .eq('user_id',user.id);
+const {data:roles,error}=await db.from('user_roles')
+.select('role,department').eq('user_id',user.id);
 
-  if(error){
-    message('userInfo','Logged in. Could not load your account role.');
-    el('adminTools').classList.add('hidden');
-    return;
-  }
+if(error){
+message('userInfo','Logged in. Could not load your role.');
+el('adminTools').classList.add('hidden');
+return;
+}
 
-  currentRole=roles?.[0]?.role||'member';
+currentRole=roles?.[0]?.role||'member';
 
-  message('userInfo',
-    'Email: '+user.email+' | Role: '+currentRole+
-    (roles?.[0]?.department?' | Department: '+roles[0].department:'')
-  );
+message('userInfo','Email: '+user.email+' | Role: '+currentRole+
+(roles?.[0]?.department?' | Department: '+roles[0].department:''));
 
-  if(['owner','pastor'].includes(currentRole)){
-    el('adminTools').classList.remove('hidden');
-  }else{
-    el('adminTools').classList.add('hidden');
-  }
+if(['owner','pastor'].includes(currentRole)){
+el('adminTools').classList.remove('hidden');
+}else{
+el('adminTools').classList.add('hidden');
+}
+}
+
+async function loadProfile(){
+const {data:{user},error:authError}=await db.auth.getUser();
+
+if(authError||!user){
+message('profileStatus','Please log in to view your profile.');
+el('profileName').value='';
+el('profileEmail').value='';
+return;
+}
+
+currentUser=user;
+message('profileStatus','Your member information');
+
+el('profileEmail').value=user.email||'';
+
+const {data,error}=await db.from('profiles')
+.select('full_name,preferred_language')
+.eq('id',user.id).maybeSingle();
+
+if(error){
+message('profileMessage','Could not load profile: '+error.message);
+return;
+}
+
+el('profileName').value=data?.full_name||user.user_metadata?.full_name||'';
+el('profileLanguage').value=data?.preferred_language||'en';
+}
+
+async function saveProfile(){
+const {data:{user}}=await db.auth.getUser();
+
+if(!user){
+message('profileMessage','Please log in first.');
+return;
+}
+
+const full_name=el('profileName').value.trim();
+const preferred_language=el('profileLanguage').value;
+
+if(!full_name){
+message('profileMessage','Please enter your full name.');
+return;
+}
+
+message('profileMessage','Saving profile...');
+
+const {error}=await db.from('profiles').update({
+full_name,preferred_language
+}).eq('id',user.id);
+
+if(error){
+message('profileMessage','Could not save: '+error.message);
+return;
+}
+
+message('profileMessage','Profile saved successfully!');
 }
 
 async function logoutMember(){
-  const {error}=await db.auth.signOut();
-  if(error){alert(error.message);return}
-  currentUser=null;
-  currentRole='member';
-  showPage('home');
+const {error}=await db.auth.signOut();
+if(error){alert(error.message);return}
+currentUser=null;
+currentRole='member';
+showPage('home');
 }
 
 async function loadAnnouncements(){
-  const {data,error}=await db
-    .from('announcements')
-    .select('title,content,created_at')
-    .order('created_at',{ascending:false});
+const {data,error}=await db.from('announcements')
+.select('title,content,created_at')
+.order('created_at',{ascending:false});
 
-  const html=error?
-    'Could not load announcements.':
-    data.length?data.map(x=>`
-      <div class="item">
-        <h3>${escapeHTML(x.title)}</h3>
-        <p>${escapeHTML(x.content)}</p>
-        <span class="small">${escapeHTML(x.created_at)}</span>
-      </div>`).join(''):'No announcements yet.';
+const html=error?'Could not load announcements.':
+data?.length?data.map(x=>`
+<div class="item">
+<h3>${escapeHTML(x.title)}</h3>
+<p>${escapeHTML(x.content)}</p>
+<span class="small">${escapeHTML(x.created_at)}</span>
+</div>`).join(''):'No announcements yet.';
 
-  el('announcementList').innerHTML=html;
-  el('homeAnnouncements').innerHTML=html;
+el('announcementList').innerHTML=html;
+el('homeAnnouncements').innerHTML=html;
 }
 
 async function loadEvents(){
-  const {data,error}=await db
-    .from('events')
-    .select('title,description,event_date')
-    .order('event_date',{ascending:true});
+const {data,error}=await db.from('events')
+.select('title,description,event_date')
+.order('event_date',{ascending:true});
 
-  const html=error?'Could not load activities.':
-    data.length?data.map(x=>`
-      <div class="item">
-        <h3>${escapeHTML(x.title)}</h3>
-        <p>${escapeHTML(x.description)}</p>
-        <span class="small">${escapeHTML(x.event_date||'Date not set')}</span>
-      </div>`).join(''):'No activities yet.';
+const html=error?'Could not load activities.':
+data?.length?data.map(x=>`
+<div class="item">
+<h3>${escapeHTML(x.title)}</h3>
+<p>${escapeHTML(x.description)}</p>
+<span class="small">${escapeHTML(x.event_date||'Date not set')}</span>
+</div>`).join(''):'No activities yet.';
 
-  el('activityList').innerHTML=html;
-  el('homeActivities').innerHTML=html;
+el('activityList').innerHTML=html;
+el('homeActivities').innerHTML=html;
 }
 
 async function loadSermons(){
-  const {data,error}=await db
-    .from('sermons')
-    .select('title,preacher,video_url,description')
-    .order('created_at',{ascending:false});
+const {data,error}=await db.from('sermons')
+.select('title,preacher,video_url,description')
+.order('created_at',{ascending:false});
 
-  if(error){
-    el('sermonList').textContent='Could not load sermons.';
-    return;
-  }
+if(error){
+el('sermonList').textContent='Could not load sermons.';
+return;
+}
 
-  el('sermonList').innerHTML=data.length?data.map(x=>`
-    <div class="item">
-      <h3>${escapeHTML(x.title)}</h3>
-      <p>Preacher: ${escapeHTML(x.preacher)}</p>
-      <p>${escapeHTML(x.description)}</p>
-      ${safeVideoLink(x.video_url)}
-    </div>`).join(''):'No sermons yet.';
+el('sermonList').innerHTML=data?.length?data.map(x=>`
+<div class="item">
+<h3>${escapeHTML(x.title)}</h3>
+<p>Preacher: ${escapeHTML(x.preacher)}</p>
+<p>${escapeHTML(x.description)}</p>
+${safeVideoLink(x.video_url)}
+</div>`).join(''):'No sermons yet.';
 }
 
 function safeVideoLink(url){
-  try{
-    const parsed=new URL(url);
-    if(!['https:','http:'].includes(parsed.protocol))return '';
-    return '<a target="_blank" rel="noopener" href="'+
-      escapeHTML(parsed.href)+'">Watch Sermon</a>';
-  }catch(e){return ''}
+try{
+const parsed=new URL(url);
+if(!['https:','http:'].includes(parsed.protocol))return '';
+return '<a target="_blank" rel="noopener" href="'+
+escapeHTML(parsed.href)+'">Watch Sermon</a>';
+}catch(e){return ''}
 }
 
 async function submitPrayer(){
-  const {data:{user}}=await db.auth.getUser();
+const {data:{user}}=await db.auth.getUser();
 
-  if(!user){
-    message('prayerMessage','Please log in before submitting a prayer request.');
-    showPage('account');
-    return;
-  }
+if(!user){
+message('prayerMessage','Please log in before submitting a prayer request.');
+showPage('account');
+return;
+}
 
-  const request=el('prayerText').value.trim();
-  if(!request){
-    message('prayerMessage','Please write your prayer request.');
-    return;
-  }
+const request=el('prayerText').value.trim();
+if(!request){
+message('prayerMessage','Please write your prayer request.');
+return;
+}
 
-  const {error}=await db.from('prayer_requests').insert({
-    user_id:user.id,
-    request,
-    is_private:el('privatePrayer').checked
-  });
+const {error}=await db.from('prayer_requests').insert({
+user_id:user.id,
+request,
+is_private:el('privatePrayer').checked
+});
 
-  if(error){
-    message('prayerMessage',error.message);
-    return;
-  }
+if(error){message('prayerMessage',error.message);return}
 
-  el('prayerText').value='';
-  message('prayerMessage','Your prayer request has been submitted.');
+el('prayerText').value='';
+message('prayerMessage','Your prayer request has been submitted.');
 }
 
 async function canPublish(){
-  const {data:{user}}=await db.auth.getUser();
-  if(!user){alert('Please log in first.');return false}
+const {data:{user}}=await db.auth.getUser();
+if(!user){alert('Please log in first.');return false}
 
-  const {data,error}=await db
-    .from('user_roles')
-    .select('role')
-    .eq('user_id',user.id);
+const {data,error}=await db.from('user_roles')
+.select('role').eq('user_id',user.id);
 
-  if(error){alert(error.message);return false}
+if(error){alert(error.message);return false}
 
-  if(!data.some(x=>['owner','pastor'].includes(x.role))){
-    alert('You do not have publishing permission.');
-    return false;
-  }
-
-  return true;
+if(!data.some(x=>['owner','pastor'].includes(x.role))){
+alert('You do not have publishing permission.');
+return false;
+}
+currentUser=user;
+return true;
 }
 
 async function publishAnnouncement(){
-  if(!await canPublish())return;
+if(!await canPublish())return;
 
-  const title=el('announcementTitle').value.trim();
-  const content=el('announcementContent').value.trim();
-  if(!title){alert('Enter a title.');return}
+const title=el('announcementTitle').value.trim();
+const content=el('announcementContent').value.trim();
+if(!title){alert('Enter a title.');return}
 
-  const {error}=await db.from('announcements').insert({
-    title,content,created_by:currentUser.id
-  });
+const {error}=await db.from('announcements').insert({
+title,content,created_by:currentUser.id
+});
 
-  if(error){alert(error.message);return}
+if(error){alert(error.message);return}
 
-  el('announcementTitle').value='';
-  el('announcementContent').value='';
-  alert('Announcement published.');
-  loadAnnouncements();
+el('announcementTitle').value='';
+el('announcementContent').value='';
+alert('Announcement published.');
+loadAnnouncements();
 }
 
 async function publishEvent(){
-  if(!await canPublish())return;
+if(!await canPublish())return;
 
-  const title=el('eventTitle').value.trim();
-  const description=el('eventDescription').value.trim();
-  const event_date=el('eventDate').value||null;
+const title=el('eventTitle').value.trim();
+const description=el('eventDescription').value.trim();
+const event_date=el('eventDate').value||null;
 
-  if(!title){alert('Enter an activity title.');return}
+if(!title){alert('Enter an activity title.');return}
 
-  const {error}=await db.from('events').insert({
-    title,description,event_date,created_by:currentUser.id
-  });
+const {error}=await db.from('events').insert({
+title,description,event_date,created_by:currentUser.id
+});
 
-  if(error){alert(error.message);return}
+if(error){alert(error.message);return}
 
-  el('eventTitle').value='';
-  el('eventDescription').value='';
-  el('eventDate').value='';
-  alert('Activity published.');
-  loadEvents();
+el('eventTitle').value='';
+el('eventDescription').value='';
+el('eventDate').value='';
+alert('Activity published.');
+loadEvents();
 }
 
 async function publishSermon(){
-  if(!await canPublish())return;
+if(!await canPublish())return;
 
-  const title=el('sermonTitle').value.trim();
-  if(!title){alert('Enter a sermon title.');return}
+const title=el('sermonTitle').value.trim();
+if(!title){alert('Enter a sermon title.');return}
 
-  const {error}=await db.from('sermons').insert({
-    title,
-    preacher:el('sermonPreacher').value.trim(),
-    video_url:el('sermonVideo').value.trim(),
-    description:el('sermonDescription').value.trim()
-  });
+const {error}=await db.from('sermons').insert({
+title,
+preacher:el('sermonPreacher').value.trim(),
+video_url:el('sermonVideo').value.trim(),
+description:el('sermonDescription').value.trim()
+});
 
-  if(error){alert(error.message);return}
+if(error){alert(error.message);return}
 
-  el('sermonTitle').value='';
-  el('sermonPreacher').value='';
-  el('sermonVideo').value='';
-  el('sermonDescription').value='';
-  alert('Sermon published.');
-  loadSermons();
+el('sermonTitle').value='';
+el('sermonPreacher').value='';
+el('sermonVideo').value='';
+el('sermonDescription').value='';
+alert('Sermon published.');
+loadSermons();
 }
 
 db.auth.onAuthStateChange((event,session)=>{
-  currentUser=session?.user||null;
+currentUser=session?.user||null;
 });
 
 showPage('home');
 </script>
-
 </body>
 </html>
