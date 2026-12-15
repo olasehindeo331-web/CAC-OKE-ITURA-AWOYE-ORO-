@@ -6,7 +6,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>C.A.C Oke Itura Awoye</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial,sans-serif;background:#f1f5fb;color:#17243a}
@@ -29,7 +28,6 @@ button.danger{background:#a52626;color:white;border:0;padding:9px;border-radius:
 footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:35px}
 </style>
 </head>
-
 <body>
 
 <header>
@@ -143,7 +141,6 @@ footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:
 </div>
 
 <div id="adminTools" class="hidden">
-
 <div class="card">
 <h3>Publish Announcement</h3>
 <input id="announcementTitle" placeholder="Announcement title">
@@ -167,17 +164,13 @@ footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:
 <textarea id="sermonDescription" placeholder="Sermon description"></textarea>
 <button class="primary" onclick="publishSermon()">PUBLISH SERMON</button>
 </div>
-
 </div>
 
 <div id="ownerTools" class="hidden">
-
 <div class="card">
 <h3>Department Management</h3>
 <p>Appoint or reassign a department leader using their Supabase User UID.</p>
-
 <input id="leaderUID" placeholder="Department leader User UID">
-
 <select id="leaderDepartment">
 <option value="">Choose Department</option>
 <option value="Choir">Choir</option>
@@ -189,20 +182,52 @@ footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:
 <option value="Sunday School">Sunday School</option>
 <option value="Welfare">Welfare</option>
 </select>
-
 <button class="primary" onclick="appointLeader()">APPOINT / CHANGE LEADER</button>
 <p id="departmentMessage" class="notice"></p>
 </div>
-
 <div class="card">
 <h3>Current Department Leaders</h3>
 <button class="secondary" onclick="loadDepartmentLeaders()">REFRESH LIST</button>
 <div id="leaderList">Tap refresh to load leaders.</div>
 </div>
-
 </div>
-</section>
 
+<div id="departmentTools" class="hidden">
+<div class="card">
+<h2>Department Leader Dashboard</h2>
+<p id="departmentWelcome" class="notice"></p>
+</div>
+
+<div class="card">
+<h3>Publish Department Announcement</h3>
+<input id="deptAnnouncementTitle" placeholder="Announcement title">
+<textarea id="deptAnnouncementContent" placeholder="Announcement details"></textarea>
+<button class="primary" onclick="publishDepartmentAnnouncement()">PUBLISH ANNOUNCEMENT</button>
+<p id="deptAnnouncementMessage" class="notice"></p>
+</div>
+
+<div class="card">
+<h3>Add Department Activity</h3>
+<input id="deptEventTitle" placeholder="Activity title">
+<textarea id="deptEventDescription" placeholder="Activity details"></textarea>
+<input id="deptEventDate" type="datetime-local">
+<button class="primary" onclick="publishDepartmentEvent()">PUBLISH ACTIVITY</button>
+<p id="deptEventMessage" class="notice"></p>
+</div>
+
+<div class="card">
+<h3>Department Announcements</h3>
+<button class="secondary" onclick="loadDepartmentContent()">REFRESH</button>
+<div id="deptAnnouncementList">Loading...</div>
+</div>
+
+<div class="card">
+<h3>Department Activities</h3>
+<div id="deptEventList">Loading...</div>
+</div>
+</div>
+
+</section>
 </main>
 
 <footer>
@@ -219,19 +244,22 @@ const db=window.supabase.createClient(
 
 let currentUser=null;
 let currentRole='member';
+let currentDepartment='';
 
-const pages=[
-'home','account','profile','announcements',
-'activities','sermons','prayers','dashboard'
-];
+const pages=['home','account','profile','announcements','activities','sermons','prayers','dashboard'];
 
 function el(id){return document.getElementById(id)}
 function message(id,text){el(id).textContent=text}
 
+function escapeHTML(value){
+return String(value||'').replace(/[&<>"']/g,c=>({
+'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+}[c]));
+}
+
 function showPage(page){
 pages.forEach(p=>el(p).classList.add('hidden'));
 el(page).classList.remove('hidden');
-
 if(page==='dashboard')loadAccount();
 if(page==='profile')loadProfile();
 if(page==='home'||page==='announcements')loadAnnouncements();
@@ -239,463 +267,326 @@ if(page==='home'||page==='activities')loadEvents();
 if(page==='sermons')loadSermons();
 }
 
-function escapeHTML(value){
-return String(value||'').replace(/[&<>"']/g,c=>({
-'&':'&amp;','<':'&lt;','>':'&gt;',
-'"':'&quot;',"'":'&#39;'
-}[c]));
-}
-
-
 async function registerMember(){
-  const name=el('regName').value.trim();
-  const email=el('regEmail').value.trim();
-  const password=el('regPassword').value;
-
-  if(!name||!email||!password){
-    message('regMessage','Please complete all fields.');
-    return;
-  }
-
-  if(password.length<8){
-    message('regMessage','Password must be at least 8 characters.');
-    return;
-  }
-
-  message('regMessage','Creating account...');
-
-  const {error}=await db.auth.signUp({
-    email,
-    password,
-    options:{
-      data:{full_name:name},
-      emailRedirectTo:'https://olasehindeo331-web.github.io/CAC-OKE-ITURA-AWOYE-ORO-/'
-    }
-  });
-
-  if(error){
-    message('regMessage',error.message);
-    return;
-  }
-
-  message('regMessage','Registration submitted. Check your email for a confirmation link.');
+const name=el('regName').value.trim();
+const email=el('regEmail').value.trim();
+const password=el('regPassword').value;
+if(!name||!email||!password){message('regMessage','Please complete all fields.');return}
+if(password.length<8){message('regMessage','Password must be at least 8 characters.');return}
+message('regMessage','Creating account...');
+const {error}=await db.auth.signUp({
+email,password,
+options:{
+data:{full_name:name},
+emailRedirectTo:'https://olasehindeo331-web.github.io/CAC-OKE-ITURA-AWOYE-ORO-'
 }
-
+});
+if(error){message('regMessage',error.message);return}
+message('regMessage','Registration submitted. Check your email for a confirmation link.');
+}
 
 async function loginMember(){
 const email=el('loginEmail').value.trim();
 const password=el('loginPassword').value;
-
 message('loginMessage','Signing in...');
-
 const {data,error}=await db.auth.signInWithPassword({email,password});
-
 if(error){message('loginMessage',error.message);return}
-
 currentUser=data.user;
-await loadAccount();
 showPage('dashboard');
 }
 
 async function loadAccount(){
 const {data:{user}}=await db.auth.getUser();
 currentUser=user;
+el('adminTools').classList.add('hidden');
+el('ownerTools').classList.add('hidden');
+el('departmentTools').classList.add('hidden');
 
 if(!user){
 currentRole='member';
+currentDepartment='';
 message('userInfo','Please log in to access your dashboard.');
-el('adminTools').classList.add('hidden');
-el('ownerTools').classList.add('hidden');
 return;
 }
 
 const {data:roles,error}=await db.from('user_roles')
-.select('role,department')
-.eq('user_id',user.id)
-.order('id',{ascending:true});
+.select('role,department').eq('user_id',user.id).order('id',{ascending:true});
 
-if(error){
-message('userInfo','Logged in. Could not load your role.');
-return;
-}
+if(error){message('userInfo','Logged in. Could not load your role: '+error.message);return}
 
 currentRole=roles?.some(x=>x.role==='owner')?'owner':
 roles?.some(x=>x.role==='pastor')?'pastor':
 roles?.some(x=>x.role==='department_leader')?'department_leader':'member';
 
-const department=roles?.find(x=>x.department)?.department||'';
+currentDepartment=roles?.find(x=>x.role==='department_leader')?.department||'';
 
 message('userInfo','Email: '+user.email+' | Role: '+currentRole+
-(department?' | Department: '+department:''));
+(currentDepartment?' | Department: '+currentDepartment:''));
 
-if(['owner','pastor'].includes(currentRole)){
-el('adminTools').classList.remove('hidden');
-}else{
-el('adminTools').classList.add('hidden');
-}
+if(['owner','pastor'].includes(currentRole))el('adminTools').classList.remove('hidden');
 
 if(currentRole==='owner'){
 el('ownerTools').classList.remove('hidden');
 loadDepartmentLeaders();
-}else{
-el('ownerTools').classList.add('hidden');
+}
+
+if(currentRole==='department_leader'){
+el('departmentTools').classList.remove('hidden');
+message('departmentWelcome','Welcome! You manage the '+currentDepartment+' department.');
+loadDepartmentContent();
 }
 }
 
 async function loadProfile(){
 const {data:{user},error:authError}=await db.auth.getUser();
-
 if(authError||!user){
 message('profileStatus','Please log in to view your profile.');
 el('profileName').value='';
 el('profileEmail').value='';
 return;
 }
-
 currentUser=user;
 message('profileStatus','Your member information');
 el('profileEmail').value=user.email||'';
-
 const {data,error}=await db.from('profiles')
-.select('full_name,preferred_language')
-.eq('id',user.id).maybeSingle();
-
-if(error){
-message('profileMessage','Could not load profile: '+error.message);
-return;
-}
-
+.select('full_name,preferred_language').eq('id',user.id).maybeSingle();
+if(error){message('profileMessage','Could not load profile: '+error.message);return}
 el('profileName').value=data?.full_name||user.user_metadata?.full_name||'';
 el('profileLanguage').value=data?.preferred_language||'en';
 }
 
 async function saveProfile(){
 const {data:{user}}=await db.auth.getUser();
-
-if(!user){
-message('profileMessage','Please log in first.');
-return;
-}
-
+if(!user){message('profileMessage','Please log in first.');return}
 const full_name=el('profileName').value.trim();
 const preferred_language=el('profileLanguage').value;
-
-if(!full_name){
-message('profileMessage','Please enter your full name.');
-return;
-}
-
+if(!full_name){message('profileMessage','Please enter your full name.');return}
 message('profileMessage','Saving profile...');
-
-const {error}=await db.from('profiles').update({
-full_name,preferred_language
-}).eq('id',user.id);
-
-if(error){
-message('profileMessage','Could not save: '+error.message);
-return;
-}
-
+const {error}=await db.from('profiles').update({full_name,preferred_language}).eq('id',user.id);
+if(error){message('profileMessage','Could not save: '+error.message);return}
 message('profileMessage','Profile saved successfully!');
 }
 
 async function logoutMember(){
 const {error}=await db.auth.signOut();
 if(error){alert(error.message);return}
-currentUser=null;
-currentRole='member';
+currentUser=null;currentRole='member';currentDepartment='';
 showPage('home');
 }
 
 async function loadAnnouncements(){
 const {data,error}=await db.from('announcements')
-.select('title,content,created_at')
-.order('created_at',{ascending:false});
-
+.select('title,content,created_at').order('created_at',{ascending:false});
 const html=error?'Could not load announcements.':
-data?.length?data.map(x=>`
-<div class="item">
-<h3>${escapeHTML(x.title)}</h3>
-<p>${escapeHTML(x.content)}</p>
-<span class="small">${escapeHTML(x.created_at)}</span>
-</div>`).join(''):'No announcements yet.';
-
+data?.length?data.map(x=>`<div class="item"><h3>${escapeHTML(x.title)}</h3><p>${escapeHTML(x.content)}</p><span class="small">${escapeHTML(x.created_at)}</span></div>`).join(''):'No announcements yet.';
 el('announcementList').innerHTML=html;
 el('homeAnnouncements').innerHTML=html;
 }
 
 async function loadEvents(){
 const {data,error}=await db.from('events')
-.select('title,description,event_date')
-.order('event_date',{ascending:true});
-
+.select('title,description,event_date').order('event_date',{ascending:true});
 const html=error?'Could not load activities.':
-data?.length?data.map(x=>`
-<div class="item">
-<h3>${escapeHTML(x.title)}</h3>
-<p>${escapeHTML(x.description)}</p>
-<span class="small">${escapeHTML(x.event_date||'Date not set')}</span>
-</div>`).join(''):'No activities yet.';
-
+data?.length?data.map(x=>`<div class="item"><h3>${escapeHTML(x.title)}</h3><p>${escapeHTML(x.description)}</p><span class="small">${escapeHTML(x.event_date||'Date not set')}</span></div>`).join(''):'No activities yet.';
 el('activityList').innerHTML=html;
 el('homeActivities').innerHTML=html;
 }
 
 async function loadSermons(){
 const {data,error}=await db.from('sermons')
-.select('title,preacher,video_url,description')
-.order('created_at',{ascending:false});
-
-if(error){
-el('sermonList').textContent='Could not load sermons.';
-return;
-}
-
+.select('title,preacher,video_url,description').order('created_at',{ascending:false});
+if(error){el('sermonList').textContent='Could not load sermons.';return}
 el('sermonList').innerHTML=data?.length?data.map(x=>`
-<div class="item">
-<h3>${escapeHTML(x.title)}</h3>
+<div class="item"><h3>${escapeHTML(x.title)}</h3>
 <p>Preacher: ${escapeHTML(x.preacher)}</p>
-<p>${escapeHTML(x.description)}</p>
-${safeVideoLink(x.video_url)}
-</div>`).join(''):'No sermons yet.';
+<p>${escapeHTML(x.description)}</p>${safeVideoLink(x.video_url)}</div>`).join(''):'No sermons yet.';
 }
 
 function safeVideoLink(url){
 try{
 const parsed=new URL(url);
 if(!['https:','http:'].includes(parsed.protocol))return '';
-return '<a target="_blank" rel="noopener" href="'+
-escapeHTML(parsed.href)+'">Watch Sermon</a>';
+return '<a target="_blank" rel="noopener" href="'+escapeHTML(parsed.href)+'">Watch Sermon</a>';
 }catch(e){return ''}
 }
 
 async function submitPrayer(){
 const {data:{user}}=await db.auth.getUser();
-
-if(!user){
-message('prayerMessage','Please log in before submitting a prayer request.');
-showPage('account');
-return;
-}
-
+if(!user){message('prayerMessage','Please log in before submitting a prayer request.');showPage('account');return}
 const request=el('prayerText').value.trim();
-
-if(!request){
-message('prayerMessage','Please write your prayer request.');
-return;
-}
-
+if(!request){message('prayerMessage','Please write your prayer request.');return}
 const {error}=await db.from('prayer_requests').insert({
-user_id:user.id,
-request,
-is_private:el('privatePrayer').checked
+user_id:user.id,request,is_private:el('privatePrayer').checked
 });
-
 if(error){message('prayerMessage',error.message);return}
-
 el('prayerText').value='';
 message('prayerMessage','Your prayer request has been submitted.');
 }
 
 async function canPublish(){
 const {data:{user}}=await db.auth.getUser();
-
 if(!user){alert('Please log in first.');return false}
-
-const {data,error}=await db.from('user_roles')
-.select('role').eq('user_id',user.id);
-
+const {data,error}=await db.from('user_roles').select('role').eq('user_id',user.id);
 if(error){alert(error.message);return false}
-
 if(!data.some(x=>['owner','pastor'].includes(x.role))){
-alert('You do not have publishing permission.');
-return false;
+alert('You do not have publishing permission.');return false;
 }
-
-currentUser=user;
-return true;
+currentUser=user;return true;
 }
 
 async function publishAnnouncement(){
 if(!await canPublish())return;
-
 const title=el('announcementTitle').value.trim();
 const content=el('announcementContent').value.trim();
-
 if(!title){alert('Enter a title.');return}
-
-const {error}=await db.from('announcements').insert({
-title,content,created_by:currentUser.id
-});
-
+const {error}=await db.from('announcements').insert({title,content,created_by:currentUser.id});
 if(error){alert(error.message);return}
-
-el('announcementTitle').value='';
-el('announcementContent').value='';
-alert('Announcement published.');
-loadAnnouncements();
+el('announcementTitle').value='';el('announcementContent').value='';
+alert('Announcement published.');loadAnnouncements();
 }
 
 async function publishEvent(){
 if(!await canPublish())return;
-
 const title=el('eventTitle').value.trim();
 const description=el('eventDescription').value.trim();
 const event_date=el('eventDate').value||null;
-
 if(!title){alert('Enter an activity title.');return}
-
-const {error}=await db.from('events').insert({
-title,description,event_date,created_by:currentUser.id
-});
-
+const {error}=await db.from('events').insert({title,description,event_date,created_by:currentUser.id});
 if(error){alert(error.message);return}
-
-el('eventTitle').value='';
-el('eventDescription').value='';
-el('eventDate').value='';
-alert('Activity published.');
-loadEvents();
+el('eventTitle').value='';el('eventDescription').value='';el('eventDate').value='';
+alert('Activity published.');loadEvents();
 }
 
 async function publishSermon(){
 if(!await canPublish())return;
-
 const title=el('sermonTitle').value.trim();
-
 if(!title){alert('Enter a sermon title.');return}
-
 const {error}=await db.from('sermons').insert({
-title,
-preacher:el('sermonPreacher').value.trim(),
+title,preacher:el('sermonPreacher').value.trim(),
 video_url:el('sermonVideo').value.trim(),
 description:el('sermonDescription').value.trim()
 });
-
 if(error){alert(error.message);return}
-
-el('sermonTitle').value='';
-el('sermonPreacher').value='';
-el('sermonVideo').value='';
-el('sermonDescription').value='';
-alert('Sermon published.');
-loadSermons();
+el('sermonTitle').value='';el('sermonPreacher').value='';
+el('sermonVideo').value='';el('sermonDescription').value='';
+alert('Sermon published.');loadSermons();
 }
 
 async function appointLeader(){
-if(currentRole!=='owner'){
-message('departmentMessage','Only the Owner can appoint department leaders.');
-return;
-}
-
+if(currentRole!=='owner'){message('departmentMessage','Only the Owner can appoint department leaders.');return}
 const uid=el('leaderUID').value.trim();
 const department=el('leaderDepartment').value;
-
-if(!uid||!department){
-message('departmentMessage','Enter the User UID and choose a department.');
-return;
-}
-
-if(uid===currentUser.id){
-message('departmentMessage','You cannot assign yourself as a department leader.');
-return;
-}
-
+if(!uid||!department){message('departmentMessage','Enter the User UID and choose a department.');return}
+if(uid===currentUser.id){message('departmentMessage','You cannot assign yourself as a department leader.');return}
 message('departmentMessage','Checking account...');
-
-const {data:existing,error:readError}=await db.from('user_roles')
-.select('id,role')
-.eq('user_id',uid);
-
-if(readError){
-message('departmentMessage','Could not check account: '+readError.message);
-return;
-}
-
-if(existing?.some(x=>x.role==='owner')){
-message('departmentMessage','The Owner account cannot be reassigned.');
-return;
-}
-
-const existingRole=existing?.find(x=>
-x.role==='member'||x.role==='department_leader'
-);
-
+const {data:existing,error:readError}=await db.from('user_roles').select('id,role').eq('user_id',uid);
+if(readError){message('departmentMessage','Could not check account: '+readError.message);return}
+if(existing?.some(x=>x.role==='owner')){message('departmentMessage','The Owner account cannot be reassigned.');return}
+const existingRole=existing?.find(x=>x.role==='member'||x.role==='department_leader');
 if(existingRole){
-const {error}=await db.from('user_roles')
-.update({role:'department_leader',department})
-.eq('id',existingRole.id);
-
-if(error){
-message('departmentMessage','Could not update: '+error.message);
-return;
-}
+const {error}=await db.from('user_roles').update({role:'department_leader',department}).eq('id',existingRole.id);
+if(error){message('departmentMessage','Could not update: '+error.message);return}
 }else if(!existing?.length){
-const {error}=await db.from('user_roles').insert({
-user_id:uid,
-role:'department_leader',
-department
-});
-
-if(error){
-message('departmentMessage','Could not appoint leader: '+error.message);
-return;
-}
+const {error}=await db.from('user_roles').insert({user_id:uid,role:'department_leader',department});
+if(error){message('departmentMessage','Could not appoint leader: '+error.message);return}
 }else{
-message('departmentMessage','This account already has another administrative role. Review it before changing it.');
-return;
+message('departmentMessage','This account already has another administrative role. Review it before changing it.');return;
 }
-
-el('leaderUID').value='';
-el('leaderDepartment').value='';
+el('leaderUID').value='';el('leaderDepartment').value='';
 message('departmentMessage','Department leader appointed successfully!');
 loadDepartmentLeaders();
 }
 
 async function loadDepartmentLeaders(){
 if(currentRole!=='owner')return;
-
 const {data,error}=await db.from('user_roles')
-.select('id,user_id,department')
-.eq('role','department_leader')
-.order('id',{ascending:true});
-
-if(error){
-el('leaderList').textContent='Could not load leaders: '+error.message;
-return;
-}
-
-if(!data?.length){
-el('leaderList').textContent='No department leaders appointed yet.';
-return;
-}
-
+.select('id,user_id,department').eq('role','department_leader').order('id',{ascending:true});
+if(error){el('leaderList').textContent='Could not load leaders: '+error.message;return}
+if(!data?.length){el('leaderList').textContent='No department leaders appointed yet.';return}
 el('leaderList').innerHTML=data.map(x=>`
-<div class="item">
-<strong>${escapeHTML(x.department||'Department not selected')}</strong>
+<div class="item"><strong>${escapeHTML(x.department||'Department not selected')}</strong>
 <p class="small">User UID: ${escapeHTML(x.user_id)}</p>
-<button class="danger" onclick="removeLeader(${Number(x.id)})">REMOVE LEADER</button>
-</div>`).join('');
+<button class="danger" onclick="removeLeader(${Number(x.id)})">REMOVE LEADER</button></div>`).join('');
 }
 
 async function removeLeader(id){
-if(currentRole!=='owner'){
-alert('Only the Owner can remove leaders.');
-return;
-}
-
+if(currentRole!=='owner'){alert('Only the Owner can remove leaders.');return}
 if(!confirm('Remove this department leader?'))return;
-
-const {error}=await db.from('user_roles')
-.delete().eq('id',id).eq('role','department_leader');
-
-if(error){
-alert('Could not remove leader: '+error.message);
-return;
+const {error}=await db.from('user_roles').delete().eq('id',id).eq('role','department_leader');
+if(error){alert('Could not remove leader: '+error.message);return}
+alert('Department leader removed.');loadDepartmentLeaders();
 }
 
-alert('Department leader removed.');
-loadDepartmentLeaders();
+/* DEPARTMENT LEADER FEATURES */
+
+async function publishDepartmentAnnouncement(){
+if(currentRole!=='department_leader'||!currentDepartment){
+message('deptAnnouncementMessage','You are not assigned to a department.');return;
+}
+const title=el('deptAnnouncementTitle').value.trim();
+const content=el('deptAnnouncementContent').value.trim();
+if(!title){message('deptAnnouncementMessage','Enter an announcement title.');return}
+message('deptAnnouncementMessage','Publishing...');
+const {error}=await db.from('department_announcements').insert({
+department:currentDepartment,title,content,created_by:currentUser.id
+});
+if(error){message('deptAnnouncementMessage','Could not publish: '+error.message);return}
+el('deptAnnouncementTitle').value='';
+el('deptAnnouncementContent').value='';
+message('deptAnnouncementMessage','Department announcement published!');
+loadDepartmentContent();
+}
+
+async function publishDepartmentEvent(){
+if(currentRole!=='department_leader'||!currentDepartment){
+message('deptEventMessage','You are not assigned to a department.');return;
+}
+const title=el('deptEventTitle').value.trim();
+const description=el('deptEventDescription').value.trim();
+const event_date=el('deptEventDate').value||null;
+if(!title){message('deptEventMessage','Enter an activity title.');return}
+message('deptEventMessage','Publishing...');
+const {error}=await db.from('department_events').insert({
+department:currentDepartment,title,description,event_date,created_by:currentUser.id
+});
+if(error){message('deptEventMessage','Could not publish: '+error.message);return}
+el('deptEventTitle').value='';
+el('deptEventDescription').value='';
+el('deptEventDate').value='';
+message('deptEventMessage','Department activity published!');
+loadDepartmentContent();
+}
+
+async function loadDepartmentContent(){
+if(currentRole!=='department_leader'||!currentDepartment)return;
+
+const {data:announcements,error:aError}=await db.from('department_announcements')
+.select('title,content,created_at')
+.eq('department',currentDepartment)
+.order('created_at',{ascending:false});
+
+if(aError){
+el('deptAnnouncementList').textContent='Could not load announcements: '+aError.message;
+}else{
+el('deptAnnouncementList').innerHTML=announcements?.length?
+announcements.map(x=>`<div class="item"><h3>${escapeHTML(x.title)}</h3>
+<p>${escapeHTML(x.content)}</p><span class="small">${escapeHTML(x.created_at)}</span></div>`).join(''):
+'No department announcements yet.';
+}
+
+const {data:events,error:eError}=await db.from('department_events')
+.select('title,description,event_date')
+.eq('department',currentDepartment)
+.order('event_date',{ascending:true});
+
+if(eError){
+el('deptEventList').textContent='Could not load activities: '+eError.message;
+}else{
+el('deptEventList').innerHTML=events?.length?
+events.map(x=>`<div class="item"><h3>${escapeHTML(x.title)}</h3>
+<p>${escapeHTML(x.description)}</p><span class="small">${escapeHTML(x.event_date||'Date not set')}</span></div>`).join(''):
+'No department activities yet.';
+}
 }
 
 db.auth.onAuthStateChange((event,session)=>{
@@ -704,6 +595,5 @@ currentUser=session?.user||null;
 
 showPage('home');
 </script>
-
 </body>
 </html>
