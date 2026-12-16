@@ -1400,6 +1400,105 @@ el('chatConversationListArea').classList.remove('hidden');
 loadPrivateChats();
 }
 
+let activeChurchGroupId = null;
+let activeChurchGroupName = '';
+
+async function loadChurchGroups(){
+  const {data:{user}} = await db.auth.getUser();
+
+  if(!user){
+    el('groupLoginNotice').textContent =
+      'Please log in to use Group Chat.';
+    el('churchGroupsList').textContent = '';
+    return;
+  }
+
+  el('groupLoginNotice').textContent =
+    'Logged in as ' + user.email;
+
+  el('churchGroupsList').textContent = 'Loading groups...';
+
+  const {data:members,error} = await db
+    .from('church_group_members')
+    .select('group_id')
+    .eq('user_id',user.id);
+
+  if(error){
+    el('churchGroupsList').textContent =
+      'Could not load groups: ' + error.message;
+    return;
+  }
+
+  if(!members || members.length === 0){
+    el('churchGroupsList').textContent =
+      'You have not joined any groups yet.';
+    return;
+  }
+
+  const groupIds = [...new Set(members.map(m => m.group_id))];
+
+  const {data:groups,error:groupError} = await db
+    .from('church_groups')
+    .select('id,group_name,created_at')
+    .in('id',groupIds)
+    .order('created_at',{ascending:false});
+
+  if(groupError){
+    el('churchGroupsList').textContent =
+      'Could not load groups: ' + groupError.message;
+    return;
+  }
+
+  if(!groups || groups.length === 0){
+    el('churchGroupsList').textContent =
+      'No groups found.';
+    return;
+  }
+
+  el('churchGroupsList').innerHTML = groups.map(group => `
+    <button class="chat-list-button"
+      onclick="openChurchGroup('${group.id}')">
+      ${escapeHTML(group.group_name)}
+    </button>
+  `).join('');
+}
+
+async function createChurchGroup(){
+  const name = el('newGroupName').value.trim();
+
+  if(!name){
+    alert('Please enter a group name.');
+    return;
+  }
+
+  const {data:{user}} = await db.auth.getUser();
+
+  if(!user){
+    alert('Please log in first.');
+    return;
+  }
+
+  const {data,error} = await db.rpc(
+    'create_church_group',
+    {p_group_name:name}
+  );
+
+  if(error){
+    alert('Group creation failed: ' + error.message);
+    return;
+  }
+
+  if(!data){
+    alert('Group was created, but its ID was not returned.');
+    return;
+  }
+
+  el('newGroupName').value = '';
+
+  await loadChurchGroups();
+  await openChurchGroup(data);
+}
+
 db.auth.onAuthStateChange((event,session)=>{
 currentUser=session?.user||null;
 if(event==='SIGNED_OUT'){
