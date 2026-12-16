@@ -31,6 +31,7 @@ footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:
 .chat-other{background:#f0f1f4;margin-right:12%}
 .chat-time{font-size:11px;color:#66758a;margin-top:5px}
 .chat-list-button{width:100%;text-align:left;padding:13px;background:#edf4ff;border:0;border-radius:8px;margin:6px 0;cursor:pointer}
+audio{max-width:100%;width:100%;margin-top:8px}
 </style>
 </head>
 <body>
@@ -180,9 +181,8 @@ footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:
 <section id="messages" class="hidden">
 <div class="card">
 <h2>Private Member Messages</h2>
-<p>Send a private text message to another registered church member.</p>
+<p>Send private text and voice messages to another registered church member.</p>
 <p id="chatLoginNotice" class="notice">Please log in to use private messages.</p>
-
 <div id="chatStartArea" class="hidden">
 <h3>Start a Conversation</h3>
 <input id="chatMemberEmail" type="email" placeholder="Enter member's registered email">
@@ -205,6 +205,15 @@ footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:
 <textarea id="chatMessageInput" placeholder="Write your message..." style="min-height:75px"></textarea>
 <button class="primary" onclick="sendChatMessage()">SEND MESSAGE</button>
 <p id="chatSendMessage" class="notice"></p>
+
+<hr>
+<h3>Voice Message</h3>
+<p class="small">Record a voice message and send it privately to this member.</p>
+<button class="secondary" id="startVoiceButton" onclick="startVoiceRecording()">🎙️ START RECORDING</button>
+<button class="danger hidden" id="stopVoiceButton" onclick="stopVoiceRecording()">STOP RECORDING</button>
+<p id="voiceStatus" class="notice">You can record a voice message.</p>
+<audio id="voicePreview" controls class="hidden"></audio>
+<button class="primary hidden" id="sendVoiceButton" onclick="sendVoiceMessage()">SEND VOICE MESSAGE</button>
 </div>
 </section>
 
@@ -341,6 +350,12 @@ let activeRoomId=null;
 let activeChatPartner='';
 let chatRealtimeChannel=null;
 
+let voiceRecorder=null;
+let voiceStream=null;
+let voiceChunks=[];
+let voiceBlob=null;
+let voicePreviewUrl=null;
+
 const pages=['home','account','profile','announcements','activities','sermons','prayers','testimonies','donations','notifications','messages','dashboard'];
 
 function el(id){return document.getElementById(id)}
@@ -449,6 +464,7 @@ message('profileMessage','Profile saved successfully!');
 
 async function logoutMember(){
 stopChatRealtime();
+cleanupVoiceRecording();
 const {error}=await db.auth.signOut();
 if(error){alert(error.message);return}
 currentUser=null;currentRole='member';currentDepartment='';
@@ -763,9 +779,7 @@ events.map(x=>`<div class="item"><h3>${escapeHTML(x.title)}</h3><p>${escapeHTML(
 <span class="small">${escapeHTML(x.event_date||'Date not set')}</span></div>`).join(''):'No department activities yet.'}
 }
 
-/* PRIVATE MEMBER MESSAGING */
-
-/* REALTIME: stop listening to the previous chat */
+/* PRIVATE MEMBER MESSAGING AND REALTIME */
 function stopChatRealtime(){
 if(chatRealtimeChannel){
 db.removeChannel(chatRealtimeChannel);
@@ -773,17 +787,12 @@ chatRealtimeChannel=null;
 }
 }
 
-/* REALTIME: listen for new messages in the active chat */
 function subscribeToChatMessages(roomId){
 stopChatRealtime();
-
 chatRealtimeChannel=db
 .channel('private-chat-'+roomId)
 .on('postgres_changes',{
-event:'INSERT',
-schema:'public',
-table:'messages',
-filter:'room_id=eq.'+roomId
+event:'INSERT',schema:'public',table:'messages',filter:'room_id=eq.'+roomId
 },payload=>{
 if(Number(activeRoomId)===Number(roomId)){
 loadChatMessages();
@@ -791,10 +800,139 @@ loadPrivateChats();
 }
 })
 .subscribe(status=>{
-if(status==='CHANNEL_ERROR'){
-console.error('Chat Realtime connection error.');
-}
+if(status==='CHANNEL_ERROR')console.error('Chat Realtime connection error.');
 });
+}
+
+/* VOICE RECORDING HELPERS */
+function cleanupVoiceRecording(){
+try{
+if(voiceRecorder&&voiceRecorder.state!=='inactive')voiceRecorder.stop();
+}catch(e){}
+if(voiceStream){
+voiceStream.getTracks().forEach(track=>track.stop());
+voiceStream=null;
+}
+voiceRecorder=null;
+voiceChunks=[];
+voiceBlob=null;
+if(voicePreviewUrl){
+URL.revokeObjectURL(voicePreviewUrl);
+voicePreviewUrl=null;
+}
+if(el('voicePreview')){
+el('voicePreview').pause();
+el('voicePreview').removeAttribute('src');
+el('voicePreview').classList.add('hidden');
+}
+if(el('startVoiceButton'))el('startVoiceButton').classList.remove('hidden');
+if(el('stopVoiceButton'))el('stopVoiceButton').classList.add('hidden');
+if(el('sendVoiceButton'))el('sendVoiceButton').classList.add('hidden');
+}
+
+async function startVoiceRecording(){
+if(!activeRoomId){message('voiceStatus','Open a conversation first.');return}
+const {data:{user}}=await db.auth.getUser();
+if(!user){message('voiceStatus','Please log in first.');return}
+if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){
+message('voiceStatus','Voice recording is not supported by this browser. Try Chrome on your phone.');
+return;
+}
+cleanupVoiceRecording();
+message('voiceStatus','Requesting microphone permission...');
+try{
+voiceStream=await navigator.mediaDevices.getUserMedia({audio:true});
+voiceChunks=[];
+let options={};
+if(MediaRecorder.isTypeSupported('audio/webm;codecs=opus')){
+options.mimeType='audio/webm;codecs=opus';
+}else if(MediaRecorder.isTypeSupported('audio/webm')){
+options.mimeType='audio/webm';
+}
+voiceRecorder=Object.keys(options).length?
+new MediaRecorder(voiceStream,options):new MediaRecorder(voiceStream);
+
+voiceRecorder.ondataavailable=event=>{
+if(event.data&&event.data.size>0)voiceChunks.push(event.data);
+};
+
+voiceRecorder.onerror=()=>{
+message('voiceStatus','Recording error. Please try again.');
+};
+
+voiceRecorder.onstop=()=>{
+const type=voiceRecorder?.mimeType||'audio/webm';
+voiceBlob=new Blob(voiceChunks,{type});
+if(voiceStream){
+voiceStream.getTracks().forEach(track=>track.stop());
+voiceStream=null;
+}
+if(voicePreviewUrl)URL.revokeObjectURL(voicePreviewUrl);
+voicePreviewUrl=URL.createObjectURL(voiceBlob);
+el('voicePreview').src=voicePreviewUrl;
+el('voicePreview').classList.remove('hidden');
+el('sendVoiceButton').classList.remove('hidden');
+el('startVoiceButton').classList.remove('hidden');
+el('stopVoiceButton').classList.add('hidden');
+message('voiceStatus','Recording ready. Listen before sending.');
+};
+
+voiceRecorder.start();
+el('startVoiceButton').classList.add('hidden');
+el('stopVoiceButton').classList.remove('hidden');
+message('voiceStatus','Recording... Tap STOP RECORDING when finished.');
+}catch(error){
+if(voiceStream){
+voiceStream.getTracks().forEach(track=>track.stop());
+voiceStream=null;
+}
+message('voiceStatus','Microphone access was not granted. Check your browser permission and try again.');
+}
+}
+
+function stopVoiceRecording(){
+if(voiceRecorder&&voiceRecorder.state!=='inactive'){
+voiceRecorder.stop();
+}else{
+message('voiceStatus','No recording is active.');
+}
+}
+
+async function sendVoiceMessage(){
+const {data:{user}}=await db.auth.getUser();
+if(!user){message('voiceStatus','Please log in again.');return}
+if(!activeRoomId||!voiceBlob){message('voiceStatus','Record a voice message first.');return}
+
+const roomId=activeRoomId;
+const path=roomId+'/'+user.id+'/'+Date.now()+'.webm';
+message('voiceStatus','Uploading your voice message...');
+
+const {error:uploadError}=await db.storage.from('chat-voice').upload(
+path,voiceBlob,{
+contentType:voiceBlob.type||'audio/webm',
+upsert:false
+}
+);
+if(uploadError){
+message('voiceStatus','Upload failed: '+uploadError.message);
+return;
+}
+
+const {error}=await db.from('messages').insert({
+room_id:roomId,
+sender_id:user.id,
+message:'Voice message',
+content:'voice:'+path
+});
+if(error){
+message('voiceStatus','The audio uploaded but the message could not be saved: '+error.message);
+return;
+}
+
+cleanupVoiceRecording();
+message('voiceStatus','Voice message sent successfully.');
+await loadChatMessages();
+await loadPrivateChats();
 }
 
 async function startPrivateChat(){
@@ -862,6 +1000,7 @@ return `<button class="chat-list-button" onclick="openPrivateChat(${Number(x.roo
 }
 
 async function openPrivateChat(roomId){
+cleanupVoiceRecording();
 const {data:{user}}=await db.auth.getUser();
 if(!user){message('chatSendMessage','Please log in first.');return}
 const {data:partnerData,error}=await db.rpc('get_chat_partner',{p_room_id:roomId});
@@ -876,6 +1015,7 @@ el('activeChatTitle').textContent='Chat with '+activeChatPartner;
 el('activeChatArea').classList.remove('hidden');
 el('chatConversationListArea').classList.add('hidden');
 el('chatSendMessage').textContent='';
+message('voiceStatus','You can record a voice message.');
 await loadChatMessages();
 subscribeToChatMessages(roomId);
 }
@@ -886,19 +1026,35 @@ const roomId=activeRoomId;
 const {data:{user}}=await db.auth.getUser();
 if(!user){el('chatMessages').textContent='Please log in again.';return}
 el('chatMessages').textContent='Loading messages...';
+
 const {data,error}=await db.from('messages')
-.select('id,sender_id,message,created_at')
+.select('id,sender_id,message,content,created_at')
 .eq('room_id',roomId).order('created_at',{ascending:true});
+
 if(error){el('chatMessages').textContent='Could not load messages: '+error.message;return}
 if(Number(activeRoomId)!==Number(roomId))return;
 if(!data?.length){el('chatMessages').textContent='No messages yet. Send the first message.';return}
-el('chatMessages').innerHTML=data.map(x=>{
+
+const rendered=await Promise.all(data.map(async x=>{
 const mine=x.sender_id===user.id;
+let body='';
+if(x.content&&x.content.startsWith('voice:')){
+const path=x.content.slice(6);
+const {data:signed,error:signedError}=await db.storage.from('chat-voice').createSignedUrl(path,3600);
+body=signed?.signedUrl?
+`<div><strong>🎙️ Voice message</strong><audio controls preload="none" src="${escapeHTML(signed.signedUrl)}"></audio></div>`:
+'<p>🎙️ Voice message (audio could not be loaded).</p>';
+}else{
+body='<div>'+escapeHTML(x.message)+'</div>';
+}
 return `<div class="chat-message ${mine?'chat-mine':'chat-other'}">
-<div>${escapeHTML(x.message)}</div>
+${body}
 <div class="chat-time">${mine?'You':escapeHTML(activeChatPartner)} · ${escapeHTML(new Date(x.created_at).toLocaleString())}</div>
 </div>`;
-}).join('');
+}));
+
+if(Number(activeRoomId)!==Number(roomId))return;
+el('chatMessages').innerHTML=rendered.join('');
 }
 
 async function sendChatMessage(){
@@ -924,6 +1080,7 @@ await loadPrivateChats();
 
 function backToChats(){
 stopChatRealtime();
+cleanupVoiceRecording();
 activeRoomId=null;
 activeChatPartner='';
 el('activeChatArea').classList.add('hidden');
@@ -935,6 +1092,7 @@ db.auth.onAuthStateChange((event,session)=>{
 currentUser=session?.user||null;
 if(event==='SIGNED_OUT'){
 stopChatRealtime();
+cleanupVoiceRecording();
 activeRoomId=null;
 activeChatPartner='';
 }
