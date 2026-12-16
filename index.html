@@ -177,7 +177,6 @@ footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:
 </div>
 </section>
 
-<!-- PRIVATE MESSAGES -->
 <section id="messages" class="hidden">
 <div class="card">
 <h2>Private Member Messages</h2>
@@ -340,6 +339,7 @@ let currentRole='member';
 let currentDepartment='';
 let activeRoomId=null;
 let activeChatPartner='';
+let chatRealtimeChannel=null;
 
 const pages=['home','account','profile','announcements','activities','sermons','prayers','testimonies','donations','notifications','messages','dashboard'];
 
@@ -448,6 +448,7 @@ message('profileMessage','Profile saved successfully!');
 }
 
 async function logoutMember(){
+stopChatRealtime();
 const {error}=await db.auth.signOut();
 if(error){alert(error.message);return}
 currentUser=null;currentRole='member';currentDepartment='';
@@ -764,6 +765,38 @@ events.map(x=>`<div class="item"><h3>${escapeHTML(x.title)}</h3><p>${escapeHTML(
 
 /* PRIVATE MEMBER MESSAGING */
 
+/* REALTIME: stop listening to the previous chat */
+function stopChatRealtime(){
+if(chatRealtimeChannel){
+db.removeChannel(chatRealtimeChannel);
+chatRealtimeChannel=null;
+}
+}
+
+/* REALTIME: listen for new messages in the active chat */
+function subscribeToChatMessages(roomId){
+stopChatRealtime();
+
+chatRealtimeChannel=db
+.channel('private-chat-'+roomId)
+.on('postgres_changes',{
+event:'INSERT',
+schema:'public',
+table:'messages',
+filter:'room_id=eq.'+roomId
+},payload=>{
+if(Number(activeRoomId)===Number(roomId)){
+loadChatMessages();
+loadPrivateChats();
+}
+})
+.subscribe(status=>{
+if(status==='CHANNEL_ERROR'){
+console.error('Chat Realtime connection error.');
+}
+});
+}
+
 async function startPrivateChat(){
 const {data:{user}}=await db.auth.getUser();
 if(!user){message('chatStartMessage','Please log in first.');return}
@@ -836,6 +869,7 @@ if(error){alert('Could not open conversation: '+error.message);return}
 const partner=Array.isArray(partnerData)?partnerData[0]:partnerData;
 if(!partner){alert('Conversation member could not be found.');return}
 
+stopChatRealtime();
 activeRoomId=roomId;
 activeChatPartner=partner.full_name||partner.email||'Church member';
 el('activeChatTitle').textContent='Chat with '+activeChatPartner;
@@ -843,17 +877,20 @@ el('activeChatArea').classList.remove('hidden');
 el('chatConversationListArea').classList.add('hidden');
 el('chatSendMessage').textContent='';
 await loadChatMessages();
+subscribeToChatMessages(roomId);
 }
 
 async function loadChatMessages(){
 if(!activeRoomId)return;
+const roomId=activeRoomId;
 const {data:{user}}=await db.auth.getUser();
 if(!user){el('chatMessages').textContent='Please log in again.';return}
 el('chatMessages').textContent='Loading messages...';
 const {data,error}=await db.from('messages')
 .select('id,sender_id,message,created_at')
-.eq('room_id',activeRoomId).order('created_at',{ascending:true});
+.eq('room_id',roomId).order('created_at',{ascending:true});
 if(error){el('chatMessages').textContent='Could not load messages: '+error.message;return}
+if(Number(activeRoomId)!==Number(roomId))return;
 if(!data?.length){el('chatMessages').textContent='No messages yet. Send the first message.';return}
 el('chatMessages').innerHTML=data.map(x=>{
 const mine=x.sender_id===user.id;
@@ -882,9 +919,11 @@ if(error){message('chatSendMessage','Could not send message: '+error.message);re
 el('chatMessageInput').value='';
 message('chatSendMessage','Message sent.');
 await loadChatMessages();
+await loadPrivateChats();
 }
 
 function backToChats(){
+stopChatRealtime();
 activeRoomId=null;
 activeChatPartner='';
 el('activeChatArea').classList.add('hidden');
@@ -894,6 +933,11 @@ loadPrivateChats();
 
 db.auth.onAuthStateChange((event,session)=>{
 currentUser=session?.user||null;
+if(event==='SIGNED_OUT'){
+stopChatRealtime();
+activeRoomId=null;
+activeChatPartner='';
+}
 });
 
 showPage('home');
