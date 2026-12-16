@@ -8,19 +8,8 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}
-body{
-margin:0;
-font-family:Arial,sans-serif;
-background:#f1f5fb url('file_000000001e8881f4a409e56da807e1e8.png') center top/cover fixed no-repeat;
-color:#17243a
-}
-header{
-background:rgba(5,43,96,.82);
-color:white;
-text-align:center;
-padding:25px 12px;
-backdrop-filter:blur(3px)
-}
+body{margin:0;font-family:Arial,sans-serif;background:#f1f5fb url('file_000000001e8881f4a409e56da807e1e8.png') center top/cover fixed no-repeat;color:#17243a}
+header{background:rgba(5,43,96,.82);color:white;text-align:center;padding:25px 12px;backdrop-filter:blur(3px)}
 .logo{font-size:42px}
 nav{display:flex;flex-wrap:wrap;justify-content:center;background:#052b60}
 nav button{background:transparent;color:white;border:0;padding:13px 10px;cursor:pointer}
@@ -38,11 +27,15 @@ button.success{background:#167447;color:white;border:0;padding:9px;border-radius
 .small{color:#66758a;font-size:13px}
 .notice{padding:10px;background:#edf4ff;border-radius:7px;margin-top:10px}
 footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:35px}
-.chat-message{padding:11px;margin:9px 0;border-radius:10px;background:#edf4ff;overflow-wrap:anywhere}
-.chat-mine{background:#d9edff;margin-left:12%;text-align:right}
+.chat-message{padding:11px;margin:9px 0;border-radius:10px;background:#edf4ff;overflow-wrap:anywhere;display:flex;gap:10px;align-items:flex-start}
+.chat-mine{background:#d9edff;margin-left:12%;flex-direction:row-reverse;text-align:right}
 .chat-other{background:#f0f1f4;margin-right:12%}
 .chat-time{font-size:11px;color:#66758a;margin-top:5px}
-.chat-list-button{width:100%;text-align:left;padding:13px;background:#edf4ff;border:0;border-radius:8px;margin:6px 0;cursor:pointer}
+.chat-list-button{width:100%;text-align:left;padding:13px;background:#edf4ff;border:0;border-radius:8px;margin:6px 0;cursor:pointer;display:flex;align-items:center;gap:12px}
+.member-avatar{width:43px;height:43px;min-width:43px;border-radius:50%;object-fit:cover;background:#dce8f7;border:2px solid #dce8f7}
+.chat-avatar{width:38px;height:38px;min-width:38px;border-radius:50%;object-fit:cover;background:#dce8f7}
+.chat-content{min-width:0;flex:1}
+.profile-avatar{width:140px;height:140px;border-radius:50%;object-fit:cover;border:4px solid #0756a8;background:#edf4ff}
 audio{max-width:100%;width:100%;margin-top:8px}
 .file-label{display:block;font-weight:bold;margin-top:12px;color:#073b80}
 </style>
@@ -105,6 +98,16 @@ audio{max-width:100%;width:100%;margin-top:8px}
 <div class="card">
 <h2>My Member Profile</h2>
 <p id="profileStatus" class="notice">Loading profile...</p>
+
+<div style="text-align:center;margin:20px 0">
+<img id="profilePhotoPreview" class="profile-avatar" src="https://placehold.co/150x150?text=Member" alt="Member profile photo">
+<label class="file-label">Upload Your Profile Picture</label>
+<input type="file" id="profilePhoto" accept="image/*">
+<p class="small">Choose a clear picture of yourself. Maximum file size: 5 MB.</p>
+<button class="secondary" onclick="uploadProfilePhoto()">UPLOAD PROFILE PICTURE</button>
+<p id="photoMessage" class="notice"></p>
+</div>
+
 <label>Full Name</label>
 <input id="profileName" placeholder="Your full name">
 <label>Email Address</label>
@@ -218,7 +221,6 @@ audio{max-width:100%;width:100%;margin-top:8px}
 <textarea id="chatMessageInput" placeholder="Write your message..." style="min-height:75px"></textarea>
 <button class="primary" onclick="sendChatMessage()">SEND MESSAGE</button>
 <p id="chatSendMessage" class="notice"></p>
-
 <hr>
 <h3>Voice Message</h3>
 <p class="small">Record a voice message and send it privately to this member.</p>
@@ -371,6 +373,9 @@ let currentRole='member';
 let currentDepartment='';
 let activeRoomId=null;
 let activeChatPartner='';
+let activeChatPartnerId=null;
+let activeChatPartnerAvatar='';
+let currentUserAvatar='';
 let chatRealtimeChannel=null;
 
 let voiceRecorder=null;
@@ -382,12 +387,39 @@ let voicePreviewUrl=null;
 const pages=['home','account','profile','announcements','activities','sermons','prayers','testimonies','donations','notifications','messages','dashboard'];
 
 function el(id){return document.getElementById(id)}
-function message(id,text){el(id).textContent=text}
+function message(id,text){if(el(id))el(id).textContent=text}
 
 function escapeHTML(value){
 return String(value||'').replace(/[&<>"']/g,c=>({
 '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
 }[c]));
+}
+
+function safePhotoUrl(url){
+try{
+const parsed=new URL(url);
+return parsed.protocol==='https:'?parsed.href:'';
+}catch(e){return ''}
+}
+
+function avatarHTML(url,name,className='member-avatar'){
+const safe=safePhotoUrl(url);
+const fallback='https://placehold.co/100x100?text=Member';
+return `<img class="${className}" src="${escapeHTML(safe||fallback)}" alt="${escapeHTML(name||'Member')}" onerror="this.onerror=null;this.src='${fallback}'">`;
+}
+
+async function getMemberProfile(userId){
+if(!userId)return null;
+const {data,error}=await db.from('profiles')
+.select('id,full_name,avatar_url')
+.eq('id',userId).maybeSingle();
+if(error)return null;
+return data;
+}
+
+async function getMemberAvatar(userId){
+const profile=await getMemberProfile(userId);
+return profile?.avatar_url||'';
 }
 
 function showPage(page){
@@ -459,18 +491,86 @@ loadDepartmentContent();
 }
 }
 
+/* MEMBER PROFILE AND PHOTO UPLOAD */
+
 async function loadProfile(){
 const {data:{user},error:authError}=await db.auth.getUser();
 if(authError||!user){
 message('profileStatus','Please log in to view your profile.');
-el('profileName').value='';el('profileEmail').value='';return;
+el('profileName').value='';
+el('profileEmail').value='';
+return;
 }
-currentUser=user;message('profileStatus','Your member information');
+currentUser=user;
+message('profileStatus','Your member information');
 el('profileEmail').value=user.email||'';
-const {data,error}=await db.from('profiles').select('full_name,preferred_language').eq('id',user.id).maybeSingle();
+
+const {data,error}=await db.from('profiles')
+.select('full_name,preferred_language,avatar_url')
+.eq('id',user.id).maybeSingle();
+
 if(error){message('profileMessage','Could not load profile: '+error.message);return}
+
 el('profileName').value=data?.full_name||user.user_metadata?.full_name||'';
 el('profileLanguage').value=data?.preferred_language||'en';
+
+currentUserAvatar=data?.avatar_url||'';
+el('profilePhotoPreview').src=safePhotoUrl(currentUserAvatar)||'https://placehold.co/150x150?text=Member';
+message('photoMessage',currentUserAvatar?'Your profile picture is loaded.':'You have not uploaded a profile picture yet.');
+}
+
+async function uploadProfilePhoto(){
+const {data:{user}}=await db.auth.getUser();
+if(!user){message('photoMessage','Please log in first.');return}
+
+const file=el('profilePhoto').files[0];
+if(!file){message('photoMessage','Please choose a picture first.');return}
+if(!file.type.startsWith('image/')){message('photoMessage','Please select an image file.');return}
+if(file.size>5*1024*1024){message('photoMessage','The picture must not exceed 5 MB.');return}
+
+message('photoMessage','Uploading your picture...');
+
+const extension=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
+const path=user.id+'/'+Date.now()+'.'+extension;
+
+const {error:uploadError}=await db.storage.from('member-photos').upload(
+path,file,{
+contentType:file.type,
+upsert:false
+}
+);
+
+if(uploadError){message('photoMessage','Upload failed: '+uploadError.message);return}
+
+const {data:urlData}=db.storage.from('member-photos').getPublicUrl(path);
+const avatar_url=urlData?.publicUrl;
+
+if(!avatar_url){message('photoMessage','Could not create the picture link.');return}
+
+const {data:existing}=await db.from('profiles')
+.select('id').eq('id',user.id).maybeSingle();
+
+let saveResult;
+if(existing){
+saveResult=await db.from('profiles').update({avatar_url}).eq('id',user.id);
+}else{
+saveResult=await db.from('profiles').insert({
+id:user.id,
+full_name:user.user_metadata?.full_name||user.email,
+preferred_language:'en',
+avatar_url
+});
+}
+
+if(saveResult.error){
+message('photoMessage','Picture uploaded, but profile could not be updated: '+saveResult.error.message);
+return;
+}
+
+currentUserAvatar=avatar_url;
+el('profilePhotoPreview').src=avatar_url;
+el('profilePhoto').value='';
+message('photoMessage','Your profile picture has been uploaded successfully!');
 }
 
 async function saveProfile(){
@@ -480,10 +580,25 @@ const full_name=el('profileName').value.trim();
 const preferred_language=el('profileLanguage').value;
 if(!full_name){message('profileMessage','Please enter your full name.');return}
 message('profileMessage','Saving profile...');
-const {error}=await db.from('profiles').update({full_name,preferred_language}).eq('id',user.id);
-if(error){message('profileMessage','Could not save: '+error.message);return}
+
+const {data:existing}=await db.from('profiles')
+.select('id').eq('id',user.id).maybeSingle();
+
+let result;
+if(existing){
+result=await db.from('profiles').update({full_name,preferred_language}).eq('id',user.id);
+}else{
+result=await db.from('profiles').insert({
+id:user.id,full_name,preferred_language,
+avatar_url:currentUserAvatar||null
+});
+}
+
+if(result.error){message('profileMessage','Could not save: '+result.error.message);return}
 message('profileMessage','Profile saved successfully!');
 }
+
+/* LOGOUT */
 
 async function logoutMember(){
 stopChatRealtime();
@@ -491,7 +606,8 @@ cleanupVoiceRecording();
 const {error}=await db.auth.signOut();
 if(error){alert(error.message);return}
 currentUser=null;currentRole='member';currentDepartment='';
-activeRoomId=null;activeChatPartner='';
+activeRoomId=null;activeChatPartner='';activeChatPartnerId=null;
+currentUserAvatar='';
 showPage('home');
 }
 
@@ -499,32 +615,18 @@ showPage('home');
 
 async function uploadChurchAudio(file,category,user,department=''){
 if(!file)return null;
-
 const allowedExtension=/\.(mp3|wav|ogg|m4a|aac|webm|mp4|mpeg|3gp)$/i;
 if(!file.type.startsWith('audio/')&&!allowedExtension.test(file.name)){
 throw new Error('Please select a valid audio file.');
 }
-
-if(file.size>25*1024*1024){
-throw new Error('Audio file must not exceed 25 MB.');
-}
-
+if(file.size>25*1024*1024){throw new Error('Audio file must not exceed 25 MB.')}
 const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
-const folder=department
-?category+'/'+department+'/'+user.id
-:category+'/'+Date.now()+'/'+user.id;
-
+const folder=department?category+'/'+department+'/'+user.id:category+'/'+Date.now()+'/'+user.id;
 const path=folder+'/'+Date.now()+'_'+safeName;
-
-const {error}=await db.storage.from('church-audio').upload(
-path,file,{
-contentType:file.type||'application/octet-stream',
-upsert:false
-}
-);
-
+const {error}=await db.storage.from('church-audio').upload(path,file,{
+contentType:file.type||'application/octet-stream',upsert:false
+});
 if(error)throw error;
-
 const {data}=db.storage.from('church-audio').getPublicUrl(path);
 return data.publicUrl;
 }
@@ -544,15 +646,10 @@ async function loadAnnouncements(){
 const {data,error}=await db.from('announcements')
 .select('title,content,created_at,audio_url')
 .order('created_at',{ascending:false});
-
 const html=error?'Could not load announcements.':data?.length?
-data.map(x=>`<div class="item">
-<h3>${escapeHTML(x.title)}</h3>
-<p>${escapeHTML(x.content)}</p>
-${audioPlayer(x.audio_url)}
-<span class="small">${escapeHTML(x.created_at)}</span>
-</div>`).join(''):'No announcements yet.';
-
+data.map(x=>`<div class="item"><h3>${escapeHTML(x.title)}</h3>
+<p>${escapeHTML(x.content)}</p>${audioPlayer(x.audio_url)}
+<span class="small">${escapeHTML(x.created_at)}</span></div>`).join(''):'No announcements yet.';
 el('announcementList').innerHTML=html;
 el('homeAnnouncements').innerHTML=html;
 }
@@ -561,15 +658,10 @@ async function loadEvents(){
 const {data,error}=await db.from('events')
 .select('title,description,event_date,audio_url')
 .order('event_date',{ascending:true});
-
 const html=error?'Could not load activities.':data?.length?
-data.map(x=>`<div class="item">
-<h3>${escapeHTML(x.title)}</h3>
-<p>${escapeHTML(x.description)}</p>
-${audioPlayer(x.audio_url)}
-<span class="small">${escapeHTML(x.event_date||'Date not set')}</span>
-</div>`).join(''):'No activities yet.';
-
+data.map(x=>`<div class="item"><h3>${escapeHTML(x.title)}</h3>
+<p>${escapeHTML(x.description)}</p>${audioPlayer(x.audio_url)}
+<span class="small">${escapeHTML(x.event_date||'Date not set')}</span></div>`).join(''):'No activities yet.';
 el('activityList').innerHTML=html;
 el('homeActivities').innerHTML=html;
 }
@@ -578,17 +670,11 @@ async function loadSermons(){
 const {data,error}=await db.from('sermons')
 .select('title,preacher,video_url,description,audio_url')
 .order('created_at',{ascending:false});
-
 if(error){el('sermonList').textContent='Could not load sermons.';return}
-
 el('sermonList').innerHTML=data?.length?data.map(x=>`
-<div class="item">
-<h3>${escapeHTML(x.title)}</h3>
-<p>Preacher: ${escapeHTML(x.preacher)}</p>
-<p>${escapeHTML(x.description)}</p>
-${audioPlayer(x.audio_url)}
-${safeVideoLink(x.video_url)}
-</div>`).join(''):'No sermons yet.';
+<div class="item"><h3>${escapeHTML(x.title)}</h3>
+<p>Preacher: ${escapeHTML(x.preacher)}</p><p>${escapeHTML(x.description)}</p>
+${audioPlayer(x.audio_url)}${safeVideoLink(x.video_url)}</div>`).join(''):'No sermons yet.';
 }
 
 function safeVideoLink(url){
@@ -659,8 +745,7 @@ if(!user){alert('Please log in again.');return}
 const {error}=await db.from('testimonies').update({status,reviewed_by:user.id,reviewed_at:new Date().toISOString()}).eq('id',id).eq('status','pending');
 if(error){alert('Could not update testimony: '+error.message);return}
 alert('Testimony '+action+'d successfully.');
-loadPendingTestimonies();
-loadApprovedTestimonies();
+loadPendingTestimonies();loadApprovedTestimonies();
 }
 
 /* DONATIONS */
@@ -686,9 +771,7 @@ message('donationMessage','Enter your name, choose a donation type and enter a v
 message('donationMessage','Submitting donation record...');
 const {error}=await db.from('donations').insert({user_id:user.id,full_name,donation_type,amount,payment_reference,payment_status:'pending'});
 if(error){message('donationMessage','Could not submit: '+error.message);return}
-el('donationAmount').value='';
-el('donationReference').value='';
-el('donationType').value='';
+el('donationAmount').value='';el('donationReference').value='';el('donationType').value='';
 message('donationMessage','Donation record submitted successfully. It is awaiting confirmation.');
 loadMyDonations();
 }
@@ -754,8 +837,7 @@ if(!title||!notificationText){message('sendNotificationMessage','Enter a title a
 message('sendNotificationMessage','Sending notification...');
 const {error}=await db.from('notifications').insert({title,message:notificationText,created_by:user.id});
 if(error){message('sendNotificationMessage','Could not send notification: '+error.message);return}
-el('notificationTitle').value='';
-el('notificationMessage').value='';
+el('notificationTitle').value='';el('notificationMessage').value='';
 message('sendNotificationMessage','Church notification sent successfully!');
 }
 
@@ -777,28 +859,12 @@ try{
 const title=el('announcementTitle').value.trim();
 const content=el('announcementContent').value.trim();
 if(!title){alert('Enter a title.');return}
-
-alert('If you selected an audio file, it will now upload. Please wait.');
-
-const audio_url=await uploadChurchAudio(
-el('announcementAudio').files[0],
-'announcements',
-currentUser
-);
-
-const {error}=await db.from('announcements').insert({
-title,content,audio_url,created_by:currentUser.id
-});
+const audio_url=await uploadChurchAudio(el('announcementAudio').files[0],'announcements',currentUser);
+const {error}=await db.from('announcements').insert({title,content,audio_url,created_by:currentUser.id});
 if(error)throw error;
-
-el('announcementTitle').value='';
-el('announcementContent').value='';
-el('announcementAudio').value='';
-alert('Announcement published successfully.');
-loadAnnouncements();
-}catch(e){
-alert('Could not publish announcement: '+e.message);
-}
+el('announcementTitle').value='';el('announcementContent').value='';el('announcementAudio').value='';
+alert('Announcement published successfully.');loadAnnouncements();
+}catch(e){alert('Could not publish announcement: '+e.message)}
 }
 
 async function publishEvent(){
@@ -808,27 +874,12 @@ const title=el('eventTitle').value.trim();
 const description=el('eventDescription').value.trim();
 const event_date=el('eventDate').value||null;
 if(!title){alert('Enter an activity title.');return}
-
-const audio_url=await uploadChurchAudio(
-el('eventAudio').files[0],
-'activities',
-currentUser
-);
-
-const {error}=await db.from('events').insert({
-title,description,event_date,audio_url,created_by:currentUser.id
-});
+const audio_url=await uploadChurchAudio(el('eventAudio').files[0],'activities',currentUser);
+const {error}=await db.from('events').insert({title,description,event_date,audio_url,created_by:currentUser.id});
 if(error)throw error;
-
-el('eventTitle').value='';
-el('eventDescription').value='';
-el('eventDate').value='';
-el('eventAudio').value='';
-alert('Activity published successfully.');
-loadEvents();
-}catch(e){
-alert('Could not publish activity: '+e.message);
-}
+el('eventTitle').value='';el('eventDescription').value='';el('eventDate').value='';el('eventAudio').value='';
+alert('Activity published successfully.');loadEvents();
+}catch(e){alert('Could not publish activity: '+e.message)}
 }
 
 async function publishSermon(){
@@ -836,32 +887,17 @@ if(!await canPublish())return;
 try{
 const title=el('sermonTitle').value.trim();
 if(!title){alert('Enter a sermon title.');return}
-
-const audio_url=await uploadChurchAudio(
-el('sermonAudio').files[0],
-'sermons',
-currentUser
-);
-
+const audio_url=await uploadChurchAudio(el('sermonAudio').files[0],'sermons',currentUser);
 const {error}=await db.from('sermons').insert({
-title,
-preacher:el('sermonPreacher').value.trim(),
+title,preacher:el('sermonPreacher').value.trim(),
 video_url:el('sermonVideo').value.trim(),
-description:el('sermonDescription').value.trim(),
-audio_url
+description:el('sermonDescription').value.trim(),audio_url
 });
 if(error)throw error;
-
-el('sermonTitle').value='';
-el('sermonPreacher').value='';
-el('sermonVideo').value='';
-el('sermonDescription').value='';
-el('sermonAudio').value='';
-alert('Sermon published successfully.');
-loadSermons();
-}catch(e){
-alert('Could not publish sermon: '+e.message);
-}
+el('sermonTitle').value='';el('sermonPreacher').value='';el('sermonVideo').value='';
+el('sermonDescription').value='';el('sermonAudio').value='';
+alert('Sermon published successfully.');loadSermons();
+}catch(e){alert('Could not publish sermon: '+e.message)}
 }
 
 /* OWNER: DEPARTMENT MANAGEMENT */
@@ -884,11 +920,9 @@ if(error){message('departmentMessage','Could not update: '+error.message);return
 const {error}=await db.from('user_roles').insert({user_id:uid,role:'department_leader',department});
 if(error){message('departmentMessage','Could not appoint leader: '+error.message);return}
 }else{
-message('departmentMessage','This account already has another administrative role. Review it before changing it.');
-return;
+message('departmentMessage','This account already has another administrative role. Review it before changing it.');return;
 }
-el('leaderUID').value='';
-el('leaderDepartment').value='';
+el('leaderUID').value='';el('leaderDepartment').value='';
 message('departmentMessage','Department leader appointed successfully!');
 loadDepartmentLeaders();
 }
@@ -909,170 +943,84 @@ if(currentRole!=='owner'){alert('Only the Owner can remove leaders.');return}
 if(!confirm('Remove this department leader?'))return;
 const {error}=await db.from('user_roles').delete().eq('id',id).eq('role','department_leader');
 if(error){alert('Could not remove leader: '+error.message);return}
-alert('Department leader removed.');
-loadDepartmentLeaders();
+alert('Department leader removed.');loadDepartmentLeaders();
 }
 
 /* DEPARTMENT LEADER FEATURES */
 
 async function publishDepartmentAnnouncement(){
-if(currentRole!=='department_leader'||!currentDepartment){
-message('deptAnnouncementMessage','You are not assigned to a department.');
-return;
-}
+if(currentRole!=='department_leader'||!currentDepartment){message('deptAnnouncementMessage','You are not assigned to a department.');return}
 try{
 const title=el('deptAnnouncementTitle').value.trim();
 const content=el('deptAnnouncementContent').value.trim();
 if(!title){message('deptAnnouncementMessage','Enter an announcement title.');return}
-
 message('deptAnnouncementMessage','Uploading and publishing...');
-
-const audio_url=await uploadChurchAudio(
-el('deptAnnouncementAudio').files[0],
-'department-announcements',
-currentUser,
-currentDepartment
-);
-
+const audio_url=await uploadChurchAudio(el('deptAnnouncementAudio').files[0],'department-announcements',currentUser,currentDepartment);
 const {error}=await db.from('department_announcements').insert({
-department:currentDepartment,
-title,content,audio_url,created_by:currentUser.id
+department:currentDepartment,title,content,audio_url,created_by:currentUser.id
 });
 if(error)throw error;
-
-el('deptAnnouncementTitle').value='';
-el('deptAnnouncementContent').value='';
-el('deptAnnouncementAudio').value='';
-message('deptAnnouncementMessage','Department announcement published!');
-loadDepartmentContent();
-}catch(e){
-message('deptAnnouncementMessage','Could not publish: '+e.message);
-}
+el('deptAnnouncementTitle').value='';el('deptAnnouncementContent').value='';el('deptAnnouncementAudio').value='';
+message('deptAnnouncementMessage','Department announcement published!');loadDepartmentContent();
+}catch(e){message('deptAnnouncementMessage','Could not publish: '+e.message)}
 }
 
 async function publishDepartmentEvent(){
-if(currentRole!=='department_leader'||!currentDepartment){
-message('deptEventMessage','You are not assigned to a department.');
-return;
-}
+if(currentRole!=='department_leader'||!currentDepartment){message('deptEventMessage','You are not assigned to a department.');return}
 try{
 const title=el('deptEventTitle').value.trim();
 const description=el('deptEventDescription').value.trim();
 const event_date=el('deptEventDate').value||null;
 if(!title){message('deptEventMessage','Enter an activity title.');return}
-
 message('deptEventMessage','Uploading and publishing...');
-
-const audio_url=await uploadChurchAudio(
-el('deptEventAudio').files[0],
-'department-activities',
-currentUser,
-currentDepartment
-);
-
+const audio_url=await uploadChurchAudio(el('deptEventAudio').files[0],'department-activities',currentUser,currentDepartment);
 const {error}=await db.from('department_events').insert({
-department:currentDepartment,
-title,description,event_date,audio_url,created_by:currentUser.id
+department:currentDepartment,title,description,event_date,audio_url,created_by:currentUser.id
 });
 if(error)throw error;
-
-el('deptEventTitle').value='';
-el('deptEventDescription').value='';
-el('deptEventDate').value='';
-el('deptEventAudio').value='';
-message('deptEventMessage','Department activity published!');
-loadDepartmentContent();
-}catch(e){
-message('deptEventMessage','Could not publish: '+e.message);
-}
+el('deptEventTitle').value='';el('deptEventDescription').value='';el('deptEventDate').value='';el('deptEventAudio').value='';
+message('deptEventMessage','Department activity published!');loadDepartmentContent();
+}catch(e){message('deptEventMessage','Could not publish: '+e.message)}
 }
 
 async function loadDepartmentContent(){
 if(currentRole!=='department_leader'||!currentDepartment)return;
-
 const {data:announcements,error:aError}=await db.from('department_announcements')
-.select('title,content,created_at,audio_url')
-.eq('department',currentDepartment)
-.order('created_at',{ascending:false});
-
-if(aError){
-el('deptAnnouncementList').textContent='Could not load announcements: '+aError.message;
-}else{
-el('deptAnnouncementList').innerHTML=announcements?.length?
-announcements.map(x=>`<div class="item">
-<h3>${escapeHTML(x.title)}</h3>
-<p>${escapeHTML(x.content)}</p>
-${audioPlayer(x.audio_url)}
-<span class="small">${escapeHTML(x.created_at)}</span>
-</div>`).join(''):'No department announcements yet.';
-}
-
+.select('title,content,created_at,audio_url').eq('department',currentDepartment).order('created_at',{ascending:false});
+if(aError){el('deptAnnouncementList').textContent='Could not load announcements: '+aError.message}
+else{el('deptAnnouncementList').innerHTML=announcements?.length?announcements.map(x=>`
+<div class="item"><h3>${escapeHTML(x.title)}</h3><p>${escapeHTML(x.content)}</p>
+${audioPlayer(x.audio_url)}<span class="small">${escapeHTML(x.created_at)}</span></div>`).join(''):'No department announcements yet.'}
 const {data:events,error:eError}=await db.from('department_events')
-.select('title,description,event_date,audio_url')
-.eq('department',currentDepartment)
-.order('event_date',{ascending:true});
-
-if(eError){
-el('deptEventList').textContent='Could not load activities: '+eError.message;
-}else{
-el('deptEventList').innerHTML=events?.length?
-events.map(x=>`<div class="item">
-<h3>${escapeHTML(x.title)}</h3>
-<p>${escapeHTML(x.description)}</p>
-${audioPlayer(x.audio_url)}
-<span class="small">${escapeHTML(x.event_date||'Date not set')}</span>
-</div>`).join(''):'No department activities yet.';
-}
+.select('title,description,event_date,audio_url').eq('department',currentDepartment).order('event_date',{ascending:true});
+if(eError){el('deptEventList').textContent='Could not load activities: '+eError.message}
+else{el('deptEventList').innerHTML=events?.length?events.map(x=>`
+<div class="item"><h3>${escapeHTML(x.title)}</h3><p>${escapeHTML(x.description)}</p>
+${audioPlayer(x.audio_url)}<span class="small">${escapeHTML(x.event_date||'Date not set')}</span></div>`).join(''):'No department activities yet.'}
 }
 
 /* PRIVATE MEMBER MESSAGING AND REALTIME */
 
 function stopChatRealtime(){
-if(chatRealtimeChannel){
-db.removeChannel(chatRealtimeChannel);
-chatRealtimeChannel=null;
-}
+if(chatRealtimeChannel){db.removeChannel(chatRealtimeChannel);chatRealtimeChannel=null}
 }
 
 function subscribeToChatMessages(roomId){
 stopChatRealtime();
-chatRealtimeChannel=db
-.channel('private-chat-'+roomId)
-.on('postgres_changes',{
-event:'INSERT',schema:'public',table:'messages',filter:'room_id=eq.'+roomId
-},payload=>{
-if(Number(activeRoomId)===Number(roomId)){
-loadChatMessages();
-loadPrivateChats();
-}
-})
-.subscribe(status=>{
-if(status==='CHANNEL_ERROR')console.error('Chat Realtime connection error.');
-});
+chatRealtimeChannel=db.channel('private-chat-'+roomId)
+.on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'room_id=eq.'+roomId},payload=>{
+if(Number(activeRoomId)===Number(roomId)){loadChatMessages();loadPrivateChats()}
+}).subscribe(status=>{if(status==='CHANNEL_ERROR')console.error('Chat Realtime connection error.')});
 }
 
 /* VOICE RECORDING HELPERS */
 
 function cleanupVoiceRecording(){
-try{
-if(voiceRecorder&&voiceRecorder.state!=='inactive')voiceRecorder.stop();
-}catch(e){}
-if(voiceStream){
-voiceStream.getTracks().forEach(track=>track.stop());
-voiceStream=null;
-}
-voiceRecorder=null;
-voiceChunks=[];
-voiceBlob=null;
-if(voicePreviewUrl){
-URL.revokeObjectURL(voicePreviewUrl);
-voicePreviewUrl=null;
-}
-if(el('voicePreview')){
-el('voicePreview').pause();
-el('voicePreview').removeAttribute('src');
-el('voicePreview').classList.add('hidden');
-}
+try{if(voiceRecorder&&voiceRecorder.state!=='inactive')voiceRecorder.stop()}catch(e){}
+if(voiceStream){voiceStream.getTracks().forEach(track=>track.stop());voiceStream=null}
+voiceRecorder=null;voiceChunks=[];voiceBlob=null;
+if(voicePreviewUrl){URL.revokeObjectURL(voicePreviewUrl);voicePreviewUrl=null}
+if(el('voicePreview')){el('voicePreview').pause();el('voicePreview').removeAttribute('src');el('voicePreview').classList.add('hidden')}
 if(el('startVoiceButton'))el('startVoiceButton').classList.remove('hidden');
 if(el('stopVoiceButton'))el('stopVoiceButton').classList.add('hidden');
 if(el('sendVoiceButton'))el('sendVoiceButton').classList.add('hidden');
@@ -1082,39 +1030,22 @@ async function startVoiceRecording(){
 if(!activeRoomId){message('voiceStatus','Open a conversation first.');return}
 const {data:{user}}=await db.auth.getUser();
 if(!user){message('voiceStatus','Please log in first.');return}
-if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){
-message('voiceStatus','Voice recording is not supported by this browser. Try Chrome on your phone.');
-return;
-}
+if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){message('voiceStatus','Voice recording is not supported by this browser. Try Chrome on your phone.');return}
 cleanupVoiceRecording();
 message('voiceStatus','Requesting microphone permission...');
 try{
 voiceStream=await navigator.mediaDevices.getUserMedia({audio:true});
 voiceChunks=[];
 let options={};
-if(MediaRecorder.isTypeSupported('audio/webm;codecs=opus')){
-options.mimeType='audio/webm;codecs=opus';
-}else if(MediaRecorder.isTypeSupported('audio/webm')){
-options.mimeType='audio/webm';
-}
-voiceRecorder=Object.keys(options).length?
-new MediaRecorder(voiceStream,options):new MediaRecorder(voiceStream);
-
-voiceRecorder.ondataavailable=event=>{
-if(event.data&&event.data.size>0)voiceChunks.push(event.data);
-};
-
-voiceRecorder.onerror=()=>{
-message('voiceStatus','Recording error. Please try again.');
-};
-
+if(MediaRecorder.isTypeSupported('audio/webm;codecs=opus'))options.mimeType='audio/webm;codecs=opus';
+else if(MediaRecorder.isTypeSupported('audio/webm'))options.mimeType='audio/webm';
+voiceRecorder=Object.keys(options).length?new MediaRecorder(voiceStream,options):new MediaRecorder(voiceStream);
+voiceRecorder.ondataavailable=event=>{if(event.data&&event.data.size>0)voiceChunks.push(event.data)};
+voiceRecorder.onerror=()=>message('voiceStatus','Recording error. Please try again.');
 voiceRecorder.onstop=()=>{
 const type=voiceRecorder?.mimeType||'audio/webm';
 voiceBlob=new Blob(voiceChunks,{type});
-if(voiceStream){
-voiceStream.getTracks().forEach(track=>track.stop());
-voiceStream=null;
-}
+if(voiceStream){voiceStream.getTracks().forEach(track=>track.stop());voiceStream=null}
 if(voicePreviewUrl)URL.revokeObjectURL(voicePreviewUrl);
 voicePreviewUrl=URL.createObjectURL(voiceBlob);
 el('voicePreview').src=voicePreviewUrl;
@@ -1124,63 +1055,37 @@ el('startVoiceButton').classList.remove('hidden');
 el('stopVoiceButton').classList.add('hidden');
 message('voiceStatus','Recording ready. Listen before sending.');
 };
-
 voiceRecorder.start();
 el('startVoiceButton').classList.add('hidden');
 el('stopVoiceButton').classList.remove('hidden');
 message('voiceStatus','Recording... Tap STOP RECORDING when finished.');
 }catch(error){
-if(voiceStream){
-voiceStream.getTracks().forEach(track=>track.stop());
-voiceStream=null;
-}
+if(voiceStream){voiceStream.getTracks().forEach(track=>track.stop());voiceStream=null}
 message('voiceStatus','Microphone access was not granted. Check your browser permission and try again.');
 }
 }
 
 function stopVoiceRecording(){
-if(voiceRecorder&&voiceRecorder.state!=='inactive'){
-voiceRecorder.stop();
-}else{
-message('voiceStatus','No recording is active.');
-}
+if(voiceRecorder&&voiceRecorder.state!=='inactive')voiceRecorder.stop();
+else message('voiceStatus','No recording is active.');
 }
 
 async function sendVoiceMessage(){
 const {data:{user}}=await db.auth.getUser();
 if(!user){message('voiceStatus','Please log in again.');return}
 if(!activeRoomId||!voiceBlob){message('voiceStatus','Record a voice message first.');return}
-
 const roomId=activeRoomId;
 const path=roomId+'/'+user.id+'/'+Date.now()+'.webm';
 message('voiceStatus','Uploading your voice message...');
-
-const {error:uploadError}=await db.storage.from('chat-voice').upload(
-path,voiceBlob,{
-contentType:voiceBlob.type||'audio/webm',
-upsert:false
-}
-);
-if(uploadError){
-message('voiceStatus','Upload failed: '+uploadError.message);
-return;
-}
-
-const {error}=await db.from('messages').insert({
-room_id:roomId,
-sender_id:user.id,
-message:'Voice message',
-content:'voice:'+path
+const {error:uploadError}=await db.storage.from('chat-voice').upload(path,voiceBlob,{
+contentType:voiceBlob.type||'audio/webm',upsert:false
 });
-if(error){
-message('voiceStatus','The audio uploaded but the message could not be saved: '+error.message);
-return;
-}
-
+if(uploadError){message('voiceStatus','Upload failed: '+uploadError.message);return}
+const {error}=await db.from('messages').insert({room_id:roomId,sender_id:user.id,message:'Voice message',content:'voice:'+path});
+if(error){message('voiceStatus','The audio uploaded but the message could not be saved: '+error.message);return}
 cleanupVoiceRecording();
 message('voiceStatus','Voice message sent successfully.');
-await loadChatMessages();
-await loadPrivateChats();
+await loadChatMessages();await loadPrivateChats();
 }
 
 async function startPrivateChat(){
@@ -1189,21 +1094,17 @@ if(!user){message('chatStartMessage','Please log in first.');return}
 const email=el('chatMemberEmail').value.trim().toLowerCase();
 if(!email){message('chatStartMessage','Enter the member email address.');return}
 if(email===user.email?.toLowerCase()){message('chatStartMessage','You cannot start a chat with yourself.');return}
-
 message('chatStartMessage','Searching for member...');
 const {data:members,error}=await db.rpc('find_member_by_email',{p_email:email});
 if(error){message('chatStartMessage','Could not search: '+error.message);return}
 const member=Array.isArray(members)?members[0]:members;
 if(!member){message('chatStartMessage','No member was found with that email address.');return}
-
 message('chatStartMessage','Creating private conversation...');
 const {data:roomId,error:createError}=await db.rpc('create_private_chat',{p_recipient_id:member.user_id});
 if(createError){message('chatStartMessage','Could not create chat: '+createError.message);return}
-
 el('chatMemberEmail').value='';
 message('chatStartMessage','Private conversation ready.');
-await loadPrivateChats();
-await openPrivateChat(roomId);
+await loadPrivateChats();await openPrivateChat(roomId);
 }
 
 async function loadPrivateChats(){
@@ -1218,32 +1119,33 @@ currentUser=user;
 el('chatLoginNotice').textContent='You are logged in as '+user.email;
 el('chatStartArea').classList.remove('hidden');
 el('chatConversationListArea').classList.remove('hidden');
-
 el('privateChatList').textContent='Loading conversations...';
-const {data:memberships,error}=await db.from('chat_room_members')
-.select('room_id').eq('user_id',user.id);
+
+const {data:memberships,error}=await db.from('chat_room_members').select('room_id').eq('user_id',user.id);
 if(error){el('privateChatList').textContent='Could not load conversations: '+error.message;return}
 const ids=[...new Set((memberships||[]).map(x=>x.room_id))];
 if(!ids.length){el('privateChatList').textContent='No conversations yet. Start one using a member email above.';return}
-
-const {data:rooms,error:roomError}=await db.from('chat_rooms')
-.select('id,created_at').in('id',ids).order('created_at',{ascending:false});
+const {data:rooms,error:roomError}=await db.from('chat_rooms').select('id,created_at').in('id',ids).order('created_at',{ascending:false});
 if(roomError){el('privateChatList').textContent='Could not load chat rooms: '+roomError.message;return}
 
 const entries=await Promise.all((rooms||[]).map(async room=>{
 const {data:partnerData}=await db.rpc('get_chat_partner',{p_room_id:room.id});
 const partner=Array.isArray(partnerData)?partnerData[0]:partnerData;
+const partnerId=partner?.user_id||partner?.id||null;
+const profile=partnerId?await getMemberProfile(partnerId):null;
 const {data:lastMessages}=await db.from('messages').select('message,created_at')
 .eq('room_id',room.id).order('created_at',{ascending:false}).limit(1);
-return {room,partner,last:lastMessages?.[0]};
+return {room,partner,partnerId,profile,last:lastMessages?.[0]};
 }));
 
 el('privateChatList').innerHTML=entries.map(x=>{
-const name=x.partner?.full_name||x.partner?.email||'Church member';
+const name=x.profile?.full_name||x.partner?.full_name||x.partner?.email||'Church member';
+const photo=x.profile?.avatar_url||'';
 const preview=x.last?.message||'No messages yet';
 return `<button class="chat-list-button" onclick="openPrivateChat(${Number(x.room.id)})">
-<strong>${escapeHTML(name)}</strong><br>
-<span class="small">${escapeHTML(preview)}</span></button>`;
+${avatarHTML(photo,name)}
+<span class="chat-content"><strong>${escapeHTML(name)}</strong><br>
+<span class="small">${escapeHTML(preview)}</span></span></button>`;
 }).join('')||'No conversations yet.';
 }
 
@@ -1256,9 +1158,17 @@ if(error){alert('Could not open conversation: '+error.message);return}
 const partner=Array.isArray(partnerData)?partnerData[0]:partnerData;
 if(!partner){alert('Conversation member could not be found.');return}
 
+const partnerId=partner.user_id||partner.id||null;
+const profile=partnerId?await getMemberProfile(partnerId):null;
+const myProfile=await getMemberProfile(user.id);
+
 stopChatRealtime();
 activeRoomId=roomId;
-activeChatPartner=partner.full_name||partner.email||'Church member';
+activeChatPartnerId=partnerId;
+activeChatPartner=profile?.full_name||partner.full_name||partner.email||'Church member';
+activeChatPartnerAvatar=profile?.avatar_url||'';
+currentUserAvatar=myProfile?.avatar_url||'';
+
 el('activeChatTitle').textContent='Chat with '+activeChatPartner;
 el('activeChatArea').classList.remove('hidden');
 el('chatConversationListArea').classList.add('hidden');
@@ -1274,11 +1184,9 @@ const roomId=activeRoomId;
 const {data:{user}}=await db.auth.getUser();
 if(!user){el('chatMessages').textContent='Please log in again.';return}
 el('chatMessages').textContent='Loading messages...';
-
 const {data,error}=await db.from('messages')
 .select('id,sender_id,message,content,created_at')
 .eq('room_id',roomId).order('created_at',{ascending:true});
-
 if(error){el('chatMessages').textContent='Could not load messages: '+error.message;return}
 if(Number(activeRoomId)!==Number(roomId))return;
 if(!data?.length){el('chatMessages').textContent='No messages yet. Send the first message.';return}
@@ -1295,10 +1203,13 @@ body=signed?.signedUrl?
 }else{
 body='<div>'+escapeHTML(x.message)+'</div>';
 }
+const senderName=mine?'You':activeChatPartner;
+const senderPhoto=mine?currentUserAvatar:activeChatPartnerAvatar;
 return `<div class="chat-message ${mine?'chat-mine':'chat-other'}">
-${body}
-<div class="chat-time">${mine?'You':escapeHTML(activeChatPartner)} · ${escapeHTML(new Date(x.created_at).toLocaleString())}</div>
-</div>`;
+${avatarHTML(senderPhoto,senderName,'chat-avatar')}
+<div class="chat-content">${body}
+<div class="chat-time">${escapeHTML(senderName)} · ${escapeHTML(new Date(x.created_at).toLocaleString())}</div>
+</div></div>`;
 }));
 
 if(Number(activeRoomId)!==Number(roomId))return;
@@ -1312,25 +1223,17 @@ if(!activeRoomId){message('chatSendMessage','Open a conversation first.');return
 const text=el('chatMessageInput').value.trim();
 if(!text){message('chatSendMessage','Write a message first.');return}
 if(text.length>4000){message('chatSendMessage','Please keep messages under 4,000 characters.');return}
-
 message('chatSendMessage','Sending...');
-const {error}=await db.from('messages').insert({
-room_id:activeRoomId,
-sender_id:user.id,
-message:text
-});
+const {error}=await db.from('messages').insert({room_id:activeRoomId,sender_id:user.id,message:text});
 if(error){message('chatSendMessage','Could not send message: '+error.message);return}
 el('chatMessageInput').value='';
 message('chatSendMessage','Message sent.');
-await loadChatMessages();
-await loadPrivateChats();
+await loadChatMessages();await loadPrivateChats();
 }
 
 function backToChats(){
-stopChatRealtime();
-cleanupVoiceRecording();
-activeRoomId=null;
-activeChatPartner='';
+stopChatRealtime();cleanupVoiceRecording();
+activeRoomId=null;activeChatPartner='';activeChatPartnerId=null;activeChatPartnerAvatar='';
 el('activeChatArea').classList.add('hidden');
 el('chatConversationListArea').classList.remove('hidden');
 loadPrivateChats();
@@ -1339,10 +1242,9 @@ loadPrivateChats();
 db.auth.onAuthStateChange((event,session)=>{
 currentUser=session?.user||null;
 if(event==='SIGNED_OUT'){
-stopChatRealtime();
-cleanupVoiceRecording();
-activeRoomId=null;
-activeChatPartner='';
+stopChatRealtime();cleanupVoiceRecording();
+activeRoomId=null;activeChatPartner='';activeChatPartnerId=null;
+currentUserAvatar='';
 }
 });
 
