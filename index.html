@@ -26,6 +26,11 @@ button.success{background:#167447;color:white;border:0;padding:9px;border-radius
 .small{color:#66758a;font-size:13px}
 .notice{padding:10px;background:#edf4ff;border-radius:7px;margin-top:10px}
 footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:35px}
+.chat-message{padding:11px;margin:9px 0;border-radius:10px;background:#edf4ff;overflow-wrap:anywhere}
+.chat-mine{background:#d9edff;margin-left:12%;text-align:right}
+.chat-other{background:#f0f1f4;margin-right:12%}
+.chat-time{font-size:11px;color:#66758a;margin-top:5px}
+.chat-list-button{width:100%;text-align:left;padding:13px;background:#edf4ff;border:0;border-radius:8px;margin:6px 0;cursor:pointer}
 </style>
 </head>
 <body>
@@ -45,6 +50,7 @@ footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:
 <button onclick="showPage('testimonies')">Testimonies</button>
 <button onclick="showPage('donations')">Donations</button>
 <button onclick="showPage('notifications')">Notifications</button>
+<button onclick="showPage('messages')">Messages</button>
 <button onclick="showPage('account')">Login / Register</button>
 <button onclick="showPage('profile')">My Profile</button>
 <button onclick="showPage('dashboard')">Dashboard</button>
@@ -58,18 +64,9 @@ footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:
 <p>Welcome to C.A.C Oke Itura Awoye. Join us in worship, prayer and fellowship.</p>
 <button class="primary" onclick="showPage('account')">MEMBER LOGIN</button>
 </div>
-<div class="card">
-<h3>Church Announcements</h3>
-<div id="homeAnnouncements">Loading...</div>
-</div>
-<div class="card">
-<h3>Church Activities</h3>
-<div id="homeActivities">Loading...</div>
-</div>
-<div class="card">
-<h3>Latest Testimonies</h3>
-<div id="homeTestimonies">Loading...</div>
-</div>
+<div class="card"><h3>Church Announcements</h3><div id="homeAnnouncements">Loading...</div></div>
+<div class="card"><h3>Church Activities</h3><div id="homeActivities">Loading...</div></div>
+<div class="card"><h3>Latest Testimonies</h3><div id="homeTestimonies">Loading...</div></div>
 </section>
 
 <section id="account" class="hidden">
@@ -109,24 +106,15 @@ footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:
 </section>
 
 <section id="announcements" class="hidden">
-<div class="card">
-<h2>Church Announcements</h2>
-<div id="announcementList">Loading...</div>
-</div>
+<div class="card"><h2>Church Announcements</h2><div id="announcementList">Loading...</div></div>
 </section>
 
 <section id="activities" class="hidden">
-<div class="card">
-<h2>Church Activities</h2>
-<div id="activityList">Loading...</div>
-</div>
+<div class="card"><h2>Church Activities</h2><div id="activityList">Loading...</div></div>
 </section>
 
 <section id="sermons" class="hidden">
-<div class="card">
-<h2>Church Sermons</h2>
-<div id="sermonList">Loading...</div>
-</div>
+<div class="card"><h2>Church Sermons</h2><div id="sermonList">Loading...</div></div>
 </section>
 
 <section id="prayers" class="hidden">
@@ -148,10 +136,7 @@ footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:
 <button class="primary" onclick="submitTestimony()">SUBMIT TESTIMONY</button>
 <p id="testimonyMessage" class="notice">Please log in before submitting a testimony.</p>
 </div>
-<div class="card">
-<h2>Approved Testimonies</h2>
-<div id="testimonyList">Loading...</div>
-</div>
+<div class="card"><h2>Approved Testimonies</h2><div id="testimonyList">Loading...</div></div>
 </section>
 
 <section id="donations" class="hidden">
@@ -159,10 +144,8 @@ footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:
 <h2>Donations & Offerings</h2>
 <p>Support the work of God through your giving.</p>
 <p class="notice">Please make your payment through an official church payment channel. Enter your payment reference below after making payment. Do not enter your bank PIN or password here.</p>
-
 <label>Full Name</label>
 <input id="donationName" placeholder="Your full name">
-
 <label>Donation Type</label>
 <select id="donationType">
 <option value="">Choose donation type</option>
@@ -171,17 +154,13 @@ footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:
 <option value="Building Fund">Building Fund</option>
 <option value="Other">Other</option>
 </select>
-
 <label>Amount (₦)</label>
 <input id="donationAmount" type="number" min="1" step="0.01" placeholder="Enter amount">
-
 <label>Payment Reference (if available)</label>
 <input id="donationReference" placeholder="Enter your payment reference">
-
 <button class="primary" onclick="submitDonation()">SUBMIT DONATION RECORD</button>
 <p id="donationMessage" class="notice">Please log in before submitting.</p>
 </div>
-
 <div class="card">
 <h3>My Donation Records</h3>
 <button class="secondary" onclick="loadMyDonations()">REFRESH MY RECORDS</button>
@@ -195,6 +174,38 @@ footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:
 <p>Important messages from C.A.C Oke Itura Awoye.</p>
 <button class="secondary" onclick="loadNotifications()">REFRESH NOTIFICATIONS</button>
 <div id="notificationList">Loading notifications...</div>
+</div>
+</section>
+
+<!-- PRIVATE MESSAGES -->
+<section id="messages" class="hidden">
+<div class="card">
+<h2>Private Member Messages</h2>
+<p>Send a private text message to another registered church member.</p>
+<p id="chatLoginNotice" class="notice">Please log in to use private messages.</p>
+
+<div id="chatStartArea" class="hidden">
+<h3>Start a Conversation</h3>
+<input id="chatMemberEmail" type="email" placeholder="Enter member's registered email">
+<button class="primary" onclick="startPrivateChat()">START PRIVATE CHAT</button>
+<p id="chatStartMessage" class="notice"></p>
+</div>
+</div>
+
+<div id="chatConversationListArea" class="card hidden">
+<h3>My Conversations</h3>
+<button class="secondary" onclick="loadPrivateChats()">REFRESH CONVERSATIONS</button>
+<div id="privateChatList">Loading conversations...</div>
+</div>
+
+<div id="activeChatArea" class="card hidden">
+<h3 id="activeChatTitle">Private Conversation</h3>
+<button class="secondary" onclick="backToChats()">BACK TO CONVERSATIONS</button>
+<button class="secondary" onclick="loadChatMessages()">REFRESH MESSAGES</button>
+<div id="chatMessages" style="margin-top:15px">Loading messages...</div>
+<textarea id="chatMessageInput" placeholder="Write your message..." style="min-height:75px"></textarea>
+<button class="primary" onclick="sendChatMessage()">SEND MESSAGE</button>
+<p id="chatSendMessage" class="notice"></p>
 </div>
 </section>
 
@@ -284,7 +295,6 @@ footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:
 <h2>Department Leader Dashboard</h2>
 <p id="departmentWelcome" class="notice"></p>
 </div>
-
 <div class="card">
 <h3>Publish Department Announcement</h3>
 <input id="deptAnnouncementTitle" placeholder="Announcement title">
@@ -292,7 +302,6 @@ footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:
 <button class="primary" onclick="publishDepartmentAnnouncement()">PUBLISH ANNOUNCEMENT</button>
 <p id="deptAnnouncementMessage" class="notice"></p>
 </div>
-
 <div class="card">
 <h3>Add Department Activity</h3>
 <input id="deptEventTitle" placeholder="Activity title">
@@ -301,19 +310,16 @@ footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:
 <button class="primary" onclick="publishDepartmentEvent()">PUBLISH ACTIVITY</button>
 <p id="deptEventMessage" class="notice"></p>
 </div>
-
 <div class="card">
 <h3>Department Announcements</h3>
 <button class="secondary" onclick="loadDepartmentContent()">REFRESH</button>
 <div id="deptAnnouncementList">Loading...</div>
 </div>
-
 <div class="card">
 <h3>Department Activities</h3>
 <div id="deptEventList">Loading...</div>
 </div>
 </div>
-
 </section>
 </main>
 
@@ -332,8 +338,10 @@ const db=window.supabase.createClient(
 let currentUser=null;
 let currentRole='member';
 let currentDepartment='';
+let activeRoomId=null;
+let activeChatPartner='';
 
-const pages=['home','account','profile','announcements','activities','sermons','prayers','testimonies','donations','notifications','dashboard'];
+const pages=['home','account','profile','announcements','activities','sermons','prayers','testimonies','donations','notifications','messages','dashboard'];
 
 function el(id){return document.getElementById(id)}
 function message(id,text){el(id).textContent=text}
@@ -353,11 +361,9 @@ if(page==='home'||page==='announcements')loadAnnouncements();
 if(page==='home'||page==='activities')loadEvents();
 if(page==='sermons')loadSermons();
 if(page==='home'||page==='testimonies')loadApprovedTestimonies();
-if(page==='donations'){
-loadDonationForm();
-loadMyDonations();
-}
+if(page==='donations'){loadDonationForm();loadMyDonations()}
 if(page==='notifications')loadNotifications();
+if(page==='messages')loadPrivateChats();
 }
 
 async function registerMember(){
@@ -369,10 +375,7 @@ if(password.length<8){message('regMessage','Password must be at least 8 characte
 message('regMessage','Creating account...');
 const {error}=await db.auth.signUp({
 email,password,
-options:{
-data:{full_name:name},
-emailRedirectTo:'https://olasehindeo331-web.github.io/CAC-OKE-ITURA-AWOYE-ORO-/'
-}
+options:{data:{full_name:name},emailRedirectTo:'https://olasehindeo331-web.github.io/CAC-OKE-ITURA-AWOYE-ORO-/'}
 });
 if(error){message('regMessage',error.message);return}
 message('regMessage','Registration submitted. Check your email for a confirmation link.');
@@ -394,39 +397,23 @@ currentUser=user;
 el('adminTools').classList.add('hidden');
 el('ownerTools').classList.add('hidden');
 el('departmentTools').classList.add('hidden');
-
 if(!user){
-currentRole='member';
-currentDepartment='';
-message('userInfo','Please log in to access your dashboard.');
-return;
+currentRole='member';currentDepartment='';
+message('userInfo','Please log in to access your dashboard.');return;
 }
-
 const {data:roles,error}=await db.from('user_roles')
 .select('role,department').eq('user_id',user.id).order('id',{ascending:true});
-
 if(error){message('userInfo','Logged in. Could not load your role: '+error.message);return}
-
 currentRole=roles?.some(x=>x.role==='owner')?'owner':
 roles?.some(x=>x.role==='pastor')?'pastor':
 roles?.some(x=>x.role==='department_leader')?'department_leader':'member';
-
 currentDepartment=roles?.find(x=>x.role==='department_leader')?.department||'';
-
-message('userInfo','Email: '+user.email+' | Role: '+currentRole+
-(currentDepartment?' | Department: '+currentDepartment:''));
-
+message('userInfo','Email: '+user.email+' | Role: '+currentRole+(currentDepartment?' | Department: '+currentDepartment:''));
 if(['owner','pastor'].includes(currentRole)){
 el('adminTools').classList.remove('hidden');
-loadPendingTestimonies();
-loadAllDonations();
+loadPendingTestimonies();loadAllDonations();
 }
-
-if(currentRole==='owner'){
-el('ownerTools').classList.remove('hidden');
-loadDepartmentLeaders();
-}
-
+if(currentRole==='owner'){el('ownerTools').classList.remove('hidden');loadDepartmentLeaders()}
 if(currentRole==='department_leader'){
 el('departmentTools').classList.remove('hidden');
 message('departmentWelcome','Welcome! You manage the '+currentDepartment+' department.');
@@ -438,15 +425,11 @@ async function loadProfile(){
 const {data:{user},error:authError}=await db.auth.getUser();
 if(authError||!user){
 message('profileStatus','Please log in to view your profile.');
-el('profileName').value='';
-el('profileEmail').value='';
-return;
+el('profileName').value='';el('profileEmail').value='';return;
 }
-currentUser=user;
-message('profileStatus','Your member information');
+currentUser=user;message('profileStatus','Your member information');
 el('profileEmail').value=user.email||'';
-const {data,error}=await db.from('profiles')
-.select('full_name,preferred_language').eq('id',user.id).maybeSingle();
+const {data,error}=await db.from('profiles').select('full_name,preferred_language').eq('id',user.id).maybeSingle();
 if(error){message('profileMessage','Could not load profile: '+error.message);return}
 el('profileName').value=data?.full_name||user.user_metadata?.full_name||'';
 el('profileLanguage').value=data?.preferred_language||'en';
@@ -468,43 +451,36 @@ async function logoutMember(){
 const {error}=await db.auth.signOut();
 if(error){alert(error.message);return}
 currentUser=null;currentRole='member';currentDepartment='';
+activeRoomId=null;activeChatPartner='';
 showPage('home');
 }
 
 async function loadAnnouncements(){
-const {data,error}=await db.from('announcements')
-.select('title,content,created_at').order('created_at',{ascending:false});
-const html=error?'Could not load announcements.':
-data?.length?data.map(x=>`<div class="item"><h3>${escapeHTML(x.title)}</h3><p>${escapeHTML(x.content)}</p><span class="small">${escapeHTML(x.created_at)}</span></div>`).join(''):'No announcements yet.';
-el('announcementList').innerHTML=html;
-el('homeAnnouncements').innerHTML=html;
+const {data,error}=await db.from('announcements').select('title,content,created_at').order('created_at',{ascending:false});
+const html=error?'Could not load announcements.':data?.length?
+data.map(x=>`<div class="item"><h3>${escapeHTML(x.title)}</h3><p>${escapeHTML(x.content)}</p><span class="small">${escapeHTML(x.created_at)}</span></div>`).join(''):'No announcements yet.';
+el('announcementList').innerHTML=html;el('homeAnnouncements').innerHTML=html;
 }
 
 async function loadEvents(){
-const {data,error}=await db.from('events')
-.select('title,description,event_date').order('event_date',{ascending:true});
-const html=error?'Could not load activities.':
-data?.length?data.map(x=>`<div class="item"><h3>${escapeHTML(x.title)}</h3><p>${escapeHTML(x.description)}</p><span class="small">${escapeHTML(x.event_date||'Date not set')}</span></div>`).join(''):'No activities yet.';
-el('activityList').innerHTML=html;
-el('homeActivities').innerHTML=html;
+const {data,error}=await db.from('events').select('title,description,event_date').order('event_date',{ascending:true});
+const html=error?'Could not load activities.':data?.length?
+data.map(x=>`<div class="item"><h3>${escapeHTML(x.title)}</h3><p>${escapeHTML(x.description)}</p><span class="small">${escapeHTML(x.event_date||'Date not set')}</span></div>`).join(''):'No activities yet.';
+el('activityList').innerHTML=html;el('homeActivities').innerHTML=html;
 }
 
 async function loadSermons(){
-const {data,error}=await db.from('sermons')
-.select('title,preacher,video_url,description').order('created_at',{ascending:false});
+const {data,error}=await db.from('sermons').select('title,preacher,video_url,description').order('created_at',{ascending:false});
 if(error){el('sermonList').textContent='Could not load sermons.';return}
 el('sermonList').innerHTML=data?.length?data.map(x=>`
-<div class="item"><h3>${escapeHTML(x.title)}</h3>
-<p>Preacher: ${escapeHTML(x.preacher)}</p>
+<div class="item"><h3>${escapeHTML(x.title)}</h3><p>Preacher: ${escapeHTML(x.preacher)}</p>
 <p>${escapeHTML(x.description)}</p>${safeVideoLink(x.video_url)}</div>`).join(''):'No sermons yet.';
 }
 
 function safeVideoLink(url){
-try{
-const parsed=new URL(url);
-if(!['https:','http:'].includes(parsed.protocol))return '';
-return '<a target="_blank" rel="noopener" href="'+escapeHTML(parsed.href)+'">Watch Sermon</a>';
-}catch(e){return ''}
+try{const parsed=new URL(url);if(!['https:','http:'].includes(parsed.protocol))return '';
+return '<a target="_blank" rel="noopener" href="'+escapeHTML(parsed.href)+'">Watch Sermon</a>'}
+catch(e){return ''}
 }
 
 async function submitPrayer(){
@@ -512,328 +488,155 @@ const {data:{user}}=await db.auth.getUser();
 if(!user){message('prayerMessage','Please log in before submitting a prayer request.');showPage('account');return}
 const request=el('prayerText').value.trim();
 if(!request){message('prayerMessage','Please write your prayer request.');return}
-const {error}=await db.from('prayer_requests').insert({
-user_id:user.id,request,is_private:el('privatePrayer').checked
-});
+const {error}=await db.from('prayer_requests').insert({user_id:user.id,request,is_private:el('privatePrayer').checked});
 if(error){message('prayerMessage',error.message);return}
-el('prayerText').value='';
-message('prayerMessage','Your prayer request has been submitted.');
+el('prayerText').value='';message('prayerMessage','Your prayer request has been submitted.');
 }
 
 /* TESTIMONIES */
-
 async function submitTestimony(){
 const {data:{user}}=await db.auth.getUser();
-if(!user){
-message('testimonyMessage','Please log in before submitting a testimony.');
-return;
-}
+if(!user){message('testimonyMessage','Please log in before submitting a testimony.');return}
 const testimony=el('testimonyText').value.trim();
-if(!testimony){
-message('testimonyMessage','Please write your testimony.');
-return;
-}
-if(testimony.length>5000){
-message('testimonyMessage','Please keep your testimony under 5,000 characters.');
-return;
-}
+if(!testimony){message('testimonyMessage','Please write your testimony.');return}
+if(testimony.length>5000){message('testimonyMessage','Please keep your testimony under 5,000 characters.');return}
 message('testimonyMessage','Submitting your testimony...');
-const {data:profile}=await db.from('profiles')
-.select('full_name').eq('id',user.id).maybeSingle();
+const {data:profile}=await db.from('profiles').select('full_name').eq('id',user.id).maybeSingle();
 const full_name=profile?.full_name||user.user_metadata?.full_name||'Church Member';
-const {error}=await db.from('testimonies').insert({
-user_id:user.id,full_name,testimony,status:'pending'
-});
-if(error){
-message('testimonyMessage','Could not submit: '+error.message);
-return;
-}
-el('testimonyText').value='';
-message('testimonyMessage','Thank you! Your testimony has been submitted for review.');
+const {error}=await db.from('testimonies').insert({user_id:user.id,full_name,testimony,status:'pending'});
+if(error){message('testimonyMessage','Could not submit: '+error.message);return}
+el('testimonyText').value='';message('testimonyMessage','Thank you! Your testimony has been submitted for review.');
 }
 
 async function loadApprovedTestimonies(){
-const {data,error}=await db.from('testimonies')
-.select('full_name,testimony,created_at')
-.eq('status','approved')
-.order('created_at',{ascending:false});
-if(error){
-el('testimonyList').textContent='Could not load testimonies.';
-el('homeTestimonies').textContent='Could not load testimonies.';
-return;
-}
-const html=data?.length?data.map(x=>`
-<div class="item">
-<strong>${escapeHTML(x.full_name)}</strong>
-<p>${escapeHTML(x.testimony)}</p>
-<span class="small">${escapeHTML(x.created_at)}</span>
-</div>`).join(''):'No approved testimonies yet.';
-el('testimonyList').innerHTML=html;
-el('homeTestimonies').innerHTML=html;
+const {data,error}=await db.from('testimonies').select('full_name,testimony,created_at')
+.eq('status','approved').order('created_at',{ascending:false});
+if(error){el('testimonyList').textContent='Could not load testimonies.';el('homeTestimonies').textContent='Could not load testimonies.';return}
+const html=data?.length?data.map(x=>`<div class="item"><strong>${escapeHTML(x.full_name)}</strong>
+<p>${escapeHTML(x.testimony)}</p><span class="small">${escapeHTML(x.created_at)}</span></div>`).join(''):'No approved testimonies yet.';
+el('testimonyList').innerHTML=html;el('homeTestimonies').innerHTML=html;
 }
 
 async function loadPendingTestimonies(){
 if(!['owner','pastor'].includes(currentRole))return;
-const {data,error}=await db.from('testimonies')
-.select('id,full_name,testimony,created_at')
+const {data,error}=await db.from('testimonies').select('id,full_name,testimony,created_at')
 .eq('status','pending').order('created_at',{ascending:true});
-if(error){
-el('pendingTestimonyList').textContent='Could not load: '+error.message;
-return;
-}
-if(!data?.length){
-el('pendingTestimonyList').textContent='No pending testimonies.';
-return;
-}
+if(error){el('pendingTestimonyList').textContent='Could not load: '+error.message;return}
+if(!data?.length){el('pendingTestimonyList').textContent='No pending testimonies.';return}
 el('pendingTestimonyList').innerHTML=data.map(x=>`
-<div class="item">
-<strong>${escapeHTML(x.full_name)}</strong>
-<p>${escapeHTML(x.testimony)}</p>
-<span class="small">Submitted: ${escapeHTML(x.created_at)}</span>
-<br><br>
+<div class="item"><strong>${escapeHTML(x.full_name)}</strong><p>${escapeHTML(x.testimony)}</p>
+<span class="small">Submitted: ${escapeHTML(x.created_at)}</span><br><br>
 <button class="success" onclick="reviewTestimony(${Number(x.id)},'approved')">APPROVE</button>
-<button class="danger" onclick="reviewTestimony(${Number(x.id)},'rejected')">REJECT</button>
-</div>`).join('');
+<button class="danger" onclick="reviewTestimony(${Number(x.id)},'rejected')">REJECT</button></div>`).join('');
 }
 
 async function reviewTestimony(id,status){
-if(!['owner','pastor'].includes(currentRole)){
-alert('Only the Owner or Pastor can review testimonies.');
-return;
-}
+if(!['owner','pastor'].includes(currentRole)){alert('Only the Owner or Pastor can review testimonies.');return}
 const action=status==='approved'?'approve':'reject';
 if(!confirm('Are you sure you want to '+action+' this testimony?'))return;
 const {data:{user}}=await db.auth.getUser();
-if(!user){alert('Please log in again.');return;}
-const {error}=await db.from('testimonies')
-.update({status,reviewed_by:user.id,reviewed_at:new Date().toISOString()})
-.eq('id',id).eq('status','pending');
-if(error){
-alert('Could not update testimony: '+error.message);
-return;
-}
-alert('Testimony '+action+'d successfully.');
-loadPendingTestimonies();
-loadApprovedTestimonies();
+if(!user){alert('Please log in again.');return}
+const {error}=await db.from('testimonies').update({status,reviewed_by:user.id,reviewed_at:new Date().toISOString()}).eq('id',id).eq('status','pending');
+if(error){alert('Could not update testimony: '+error.message);return}
+alert('Testimony '+action+'d successfully.');loadPendingTestimonies();loadApprovedTestimonies();
 }
 
 /* DONATIONS */
-
 async function loadDonationForm(){
 const {data:{user}}=await db.auth.getUser();
-if(!user){
-message('donationMessage','Please log in before submitting a donation record.');
-return;
-}
+if(!user){message('donationMessage','Please log in before submitting a donation record.');return}
 currentUser=user;
-const {data:profile}=await db.from('profiles')
-.select('full_name').eq('id',user.id).maybeSingle();
+const {data:profile}=await db.from('profiles').select('full_name').eq('id',user.id).maybeSingle();
 el('donationName').value=profile?.full_name||user.user_metadata?.full_name||'';
 message('donationMessage','You are logged in. Complete the donation details below.');
 }
 
 async function submitDonation(){
 const {data:{user}}=await db.auth.getUser();
-if(!user){
-message('donationMessage','Please log in before submitting.');
-showPage('account');
-return;
-}
+if(!user){message('donationMessage','Please log in before submitting.');showPage('account');return}
 const full_name=el('donationName').value.trim();
 const donation_type=el('donationType').value;
 const amount=Number(el('donationAmount').value);
 const payment_reference=el('donationReference').value.trim()||null;
-
 if(!full_name||!donation_type||!Number.isFinite(amount)||amount<=0){
-message('donationMessage','Enter your name, choose a donation type and enter a valid amount.');
-return;
-}
-
+message('donationMessage','Enter your name, choose a donation type and enter a valid amount.');return}
 message('donationMessage','Submitting donation record...');
-
-const {error}=await db.from('donations').insert({
-user_id:user.id,
-full_name,
-donation_type,
-amount,
-payment_reference,
-payment_status:'pending'
-});
-
-if(error){
-message('donationMessage','Could not submit: '+error.message);
-return;
-}
-
-el('donationAmount').value='';
-el('donationReference').value='';
-el('donationType').value='';
-message('donationMessage','Donation record submitted successfully. It is awaiting confirmation.');
-loadMyDonations();
+const {error}=await db.from('donations').insert({user_id:user.id,full_name,donation_type,amount,payment_reference,payment_status:'pending'});
+if(error){message('donationMessage','Could not submit: '+error.message);return}
+el('donationAmount').value='';el('donationReference').value='';el('donationType').value='';
+message('donationMessage','Donation record submitted successfully. It is awaiting confirmation.');loadMyDonations();
 }
 
 async function loadMyDonations(){
 const {data:{user}}=await db.auth.getUser();
-if(!user){
-el('myDonationList').textContent='Please log in to view your donation records.';
-return;
-}
-const {data,error}=await db.from('donations')
-.select('donation_type,amount,payment_reference,payment_status,created_at')
-.eq('user_id',user.id)
-.order('created_at',{ascending:false});
-
-if(error){
-el('myDonationList').textContent='Could not load records: '+error.message;
-return;
-}
-if(!data?.length){
-el('myDonationList').textContent='No donation records yet.';
-return;
-}
-el('myDonationList').innerHTML=data.map(x=>`
-<div class="item">
-<strong>${escapeHTML(x.donation_type)}</strong>
+if(!user){el('myDonationList').textContent='Please log in to view your donation records.';return}
+const {data,error}=await db.from('donations').select('donation_type,amount,payment_reference,payment_status,created_at')
+.eq('user_id',user.id).order('created_at',{ascending:false});
+if(error){el('myDonationList').textContent='Could not load records: '+error.message;return}
+if(!data?.length){el('myDonationList').textContent='No donation records yet.';return}
+el('myDonationList').innerHTML=data.map(x=>`<div class="item"><strong>${escapeHTML(x.donation_type)}</strong>
 <p>Amount: ₦${Number(x.amount).toLocaleString('en-NG')}</p>
 <p>Reference: ${escapeHTML(x.payment_reference||'Not provided')}</p>
-<p>Status: <strong>${escapeHTML(x.payment_status.toUpperCase())}</strong></p>
-<span class="small">${escapeHTML(x.created_at)}</span>
-</div>`).join('');
+<p>Status: <strong>${escapeHTML((x.payment_status||'').toUpperCase())}</strong></p>
+<span class="small">${escapeHTML(x.created_at)}</span></div>`).join('');
 }
 
 async function loadAllDonations(){
 if(!['owner','pastor'].includes(currentRole))return;
-
-const {data,error}=await db.from('donations')
-.select('id,user_id,full_name,donation_type,amount,payment_reference,payment_status,created_at')
-.order('created_at',{ascending:false});
-
-if(error){
-el('allDonationList').textContent='Could not load donations: '+error.message;
-return;
-}
-if(!data?.length){
-el('allDonationList').textContent='No donation records yet.';
-return;
-}
-
-el('allDonationList').innerHTML=data.map(x=>`
-<div class="item">
-<strong>${escapeHTML(x.full_name)}</strong>
-<p>Type: ${escapeHTML(x.donation_type)}</p>
-<p>Amount: ₦${Number(x.amount).toLocaleString('en-NG')}</p>
+const {data,error}=await db.from('donations').select('id,user_id,full_name,donation_type,amount,payment_reference,payment_status,created_at').order('created_at',{ascending:false});
+if(error){el('allDonationList').textContent='Could not load donations: '+error.message;return}
+if(!data?.length){el('allDonationList').textContent='No donation records yet.';return}
+el('allDonationList').innerHTML=data.map(x=>`<div class="item"><strong>${escapeHTML(x.full_name)}</strong>
+<p>Type: ${escapeHTML(x.donation_type)}</p><p>Amount: ₦${Number(x.amount).toLocaleString('en-NG')}</p>
 <p>Reference: ${escapeHTML(x.payment_reference||'Not provided')}</p>
-<p>Status: <strong>${escapeHTML(x.payment_status.toUpperCase())}</strong></p>
-<span class="small">${escapeHTML(x.created_at)}</span>
-<br><br>
+<p>Status: <strong>${escapeHTML((x.payment_status||'').toUpperCase())}</strong></p>
+<span class="small">${escapeHTML(x.created_at)}</span><br><br>
 <button class="success" onclick="updateDonation(${Number(x.id)},'confirmed')">CONFIRM</button>
-<button class="danger" onclick="updateDonation(${Number(x.id)},'rejected')">REJECT</button>
-</div>`).join('');
+<button class="danger" onclick="updateDonation(${Number(x.id)},'rejected')">REJECT</button></div>`).join('');
 }
 
 async function updateDonation(id,status){
-if(!['owner','pastor'].includes(currentRole)){
-alert('Only the Owner or Pastor can update donation records.');
-return;
-}
+if(!['owner','pastor'].includes(currentRole)){alert('Only the Owner or Pastor can update donation records.');return}
 const action=status==='confirmed'?'confirm':'reject';
 if(!confirm('Are you sure you want to '+action+' this donation record?'))return;
-
-const {error}=await db.from('donations')
-.update({payment_status:status})
-.eq('id',id);
-
-if(error){
-alert('Could not update donation: '+error.message);
-return;
-}
-alert('Donation record updated.');
-loadAllDonations();
+const {error}=await db.from('donations').update({payment_status:status}).eq('id',id);
+if(error){alert('Could not update donation: '+error.message);return}
+alert('Donation record updated.');loadAllDonations();
 }
 
-/* CHURCH NOTIFICATIONS */
-
+/* NOTIFICATIONS */
 async function loadNotifications(){
 const {data:{user}}=await db.auth.getUser();
-
-if(!user){
-el('notificationList').textContent='Please log in to view church notifications.';
-return;
-}
-
+if(!user){el('notificationList').textContent='Please log in to view church notifications.';return}
 el('notificationList').textContent='Loading notifications...';
-
-const {data,error}=await db.from('notifications')
-.select('title,message,created_at')
-.order('created_at',{ascending:false});
-
-if(error){
-el('notificationList').textContent='Could not load notifications: '+error.message;
-return;
-}
-
-if(!data?.length){
-el('notificationList').textContent='No church notifications yet.';
-return;
-}
-
-el('notificationList').innerHTML=data.map(x=>`
-<div class="item">
-<h3>${escapeHTML(x.title)}</h3>
-<p>${escapeHTML(x.message)}</p>
-<span class="small">Sent: ${escapeHTML(new Date(x.created_at).toLocaleString())}</span>
-</div>`).join('');
+const {data,error}=await db.from('notifications').select('title,message,created_at').order('created_at',{ascending:false});
+if(error){el('notificationList').textContent='Could not load notifications: '+error.message;return}
+if(!data?.length){el('notificationList').textContent='No church notifications yet.';return}
+el('notificationList').innerHTML=data.map(x=>`<div class="item"><h3>${escapeHTML(x.title)}</h3>
+<p>${escapeHTML(x.message)}</p><span class="small">Sent: ${escapeHTML(new Date(x.created_at).toLocaleString())}</span></div>`).join('');
 }
 
 async function sendNotification(){
-if(!['owner','pastor'].includes(currentRole)){
-message('sendNotificationMessage','Only the Owner or Pastor can send notifications.');
-return;
-}
-
+if(!['owner','pastor'].includes(currentRole)){message('sendNotificationMessage','Only the Owner or Pastor can send notifications.');return}
 const {data:{user}}=await db.auth.getUser();
-
-if(!user){
-message('sendNotificationMessage','Please log in again.');
-return;
-}
-
+if(!user){message('sendNotificationMessage','Please log in again.');return}
 const title=el('notificationTitle').value.trim();
 const notificationText=el('notificationMessage').value.trim();
-
-if(!title||!notificationText){
-message('sendNotificationMessage','Enter a title and notification message.');
-return;
-}
-
+if(!title||!notificationText){message('sendNotificationMessage','Enter a title and notification message.');return}
 message('sendNotificationMessage','Sending notification...');
-
-const {error}=await db.from('notifications').insert({
-title,
-message:notificationText,
-created_by:user.id
-});
-
-if(error){
-message('sendNotificationMessage','Could not send notification: '+error.message);
-return;
-}
-
-el('notificationTitle').value='';
-el('notificationMessage').value='';
+const {error}=await db.from('notifications').insert({title,message:notificationText,created_by:user.id});
+if(error){message('sendNotificationMessage','Could not send notification: '+error.message);return}
+el('notificationTitle').value='';el('notificationMessage').value='';
 message('sendNotificationMessage','Church notification sent successfully!');
 }
 
 /* CHURCH PUBLISHING */
-
 async function canPublish(){
 const {data:{user}}=await db.auth.getUser();
 if(!user){alert('Please log in first.');return false}
 const {data,error}=await db.from('user_roles').select('role').eq('user_id',user.id);
 if(error){alert(error.message);return false}
-if(!data.some(x=>['owner','pastor'].includes(x.role))){
-alert('You do not have publishing permission.');return false;
-}
+if(!data.some(x=>['owner','pastor'].includes(x.role))){alert('You do not have publishing permission.');return false}
 currentUser=user;return true;
 }
 
@@ -875,6 +678,7 @@ el('sermonVideo').value='';el('sermonDescription').value='';
 alert('Sermon published.');loadSermons();
 }
 
+/* OWNER: DEPARTMENT MANAGEMENT */
 async function appointLeader(){
 if(currentRole!=='owner'){message('departmentMessage','Only the Owner can appoint department leaders.');return}
 const uid=el('leaderUID').value.trim();
@@ -892,22 +696,18 @@ if(error){message('departmentMessage','Could not update: '+error.message);return
 }else if(!existing?.length){
 const {error}=await db.from('user_roles').insert({user_id:uid,role:'department_leader',department});
 if(error){message('departmentMessage','Could not appoint leader: '+error.message);return}
-}else{
-message('departmentMessage','This account already has another administrative role. Review it before changing it.');return;
-}
+}else{message('departmentMessage','This account already has another administrative role. Review it before changing it.');return}
 el('leaderUID').value='';el('leaderDepartment').value='';
-message('departmentMessage','Department leader appointed successfully!');
-loadDepartmentLeaders();
+message('departmentMessage','Department leader appointed successfully!');loadDepartmentLeaders();
 }
 
 async function loadDepartmentLeaders(){
 if(currentRole!=='owner')return;
-const {data,error}=await db.from('user_roles')
-.select('id,user_id,department').eq('role','department_leader').order('id',{ascending:true});
+const {data,error}=await db.from('user_roles').select('id,user_id,department')
+.eq('role','department_leader').order('id',{ascending:true});
 if(error){el('leaderList').textContent='Could not load leaders: '+error.message;return}
 if(!data?.length){el('leaderList').textContent='No department leaders appointed yet.';return}
-el('leaderList').innerHTML=data.map(x=>`
-<div class="item"><strong>${escapeHTML(x.department||'Department not selected')}</strong>
+el('leaderList').innerHTML=data.map(x=>`<div class="item"><strong>${escapeHTML(x.department||'Department not selected')}</strong>
 <p class="small">User UID: ${escapeHTML(x.user_id)}</p>
 <button class="danger" onclick="removeLeader(${Number(x.id)})">REMOVE LEADER</button></div>`).join('');
 }
@@ -921,75 +721,175 @@ alert('Department leader removed.');loadDepartmentLeaders();
 }
 
 /* DEPARTMENT LEADER FEATURES */
-
 async function publishDepartmentAnnouncement(){
-if(currentRole!=='department_leader'||!currentDepartment){
-message('deptAnnouncementMessage','You are not assigned to a department.');return;
-}
+if(currentRole!=='department_leader'||!currentDepartment){message('deptAnnouncementMessage','You are not assigned to a department.');return}
 const title=el('deptAnnouncementTitle').value.trim();
 const content=el('deptAnnouncementContent').value.trim();
 if(!title){message('deptAnnouncementMessage','Enter an announcement title.');return}
 message('deptAnnouncementMessage','Publishing...');
-const {error}=await db.from('department_announcements').insert({
-department:currentDepartment,title,content,created_by:currentUser.id
-});
+const {error}=await db.from('department_announcements').insert({department:currentDepartment,title,content,created_by:currentUser.id});
 if(error){message('deptAnnouncementMessage','Could not publish: '+error.message);return}
-el('deptAnnouncementTitle').value='';
-el('deptAnnouncementContent').value='';
-message('deptAnnouncementMessage','Department announcement published!');
-loadDepartmentContent();
+el('deptAnnouncementTitle').value='';el('deptAnnouncementContent').value='';
+message('deptAnnouncementMessage','Department announcement published!');loadDepartmentContent();
 }
 
 async function publishDepartmentEvent(){
-if(currentRole!=='department_leader'||!currentDepartment){
-message('deptEventMessage','You are not assigned to a department.');return;
-}
+if(currentRole!=='department_leader'||!currentDepartment){message('deptEventMessage','You are not assigned to a department.');return}
 const title=el('deptEventTitle').value.trim();
 const description=el('deptEventDescription').value.trim();
 const event_date=el('deptEventDate').value||null;
 if(!title){message('deptEventMessage','Enter an activity title.');return}
 message('deptEventMessage','Publishing...');
-const {error}=await db.from('department_events').insert({
-department:currentDepartment,title,description,event_date,created_by:currentUser.id
-});
+const {error}=await db.from('department_events').insert({department:currentDepartment,title,description,event_date,created_by:currentUser.id});
 if(error){message('deptEventMessage','Could not publish: '+error.message);return}
-el('deptEventTitle').value='';
-el('deptEventDescription').value='';
-el('deptEventDate').value='';
-message('deptEventMessage','Department activity published!');
-loadDepartmentContent();
+el('deptEventTitle').value='';el('deptEventDescription').value='';el('deptEventDate').value='';
+message('deptEventMessage','Department activity published!');loadDepartmentContent();
 }
 
 async function loadDepartmentContent(){
 if(currentRole!=='department_leader'||!currentDepartment)return;
-
 const {data:announcements,error:aError}=await db.from('department_announcements')
-.select('title,content,created_at')
-.eq('department',currentDepartment)
-.order('created_at',{ascending:false});
-
-if(aError){
-el('deptAnnouncementList').textContent='Could not load announcements: '+aError.message;
-}else{
-el('deptAnnouncementList').innerHTML=announcements?.length?
-announcements.map(x=>`<div class="item"><h3>${escapeHTML(x.title)}</h3>
-<p>${escapeHTML(x.content)}</p><span class="small">${escapeHTML(x.created_at)}</span></div>`).join(''):
-'No department announcements yet.';
-}
-
+.select('title,content,created_at').eq('department',currentDepartment).order('created_at',{ascending:false});
+if(aError){el('deptAnnouncementList').textContent='Could not load announcements: '+aError.message}
+else{el('deptAnnouncementList').innerHTML=announcements?.length?
+announcements.map(x=>`<div class="item"><h3>${escapeHTML(x.title)}</h3><p>${escapeHTML(x.content)}</p>
+<span class="small">${escapeHTML(x.created_at)}</span></div>`).join(''):'No department announcements yet.'}
 const {data:events,error:eError}=await db.from('department_events')
-.select('title,description,event_date')
-.eq('department',currentDepartment)
-.order('event_date',{ascending:true});
-
-if(eError){
-el('deptEventList').textContent='Could not load activities: '+eError.message;
-}else{
-el('deptEventList').innerHTML=events?.length?
-events.map(x=>`<div class="item"><h3>${escapeHTML(x.title)}</h3>
-<p>${escapeHTML(x.description)}</p><span class="small">${escapeHTML(x.event_date||'Date not set')}</span></div>`).join(''):
-'No department activities yet.';
+.select('title,description,event_date').eq('department',currentDepartment).order('event_date',{ascending:true});
+if(eError){el('deptEventList').textContent='Could not load activities: '+eError.message}
+else{el('deptEventList').innerHTML=events?.length?
+events.map(x=>`<div class="item"><h3>${escapeHTML(x.title)}</h3><p>${escapeHTML(x.description)}</p>
+<span class="small">${escapeHTML(x.event_date||'Date not set')}</span></div>`).join(''):'No department activities yet.'}
 }
+
+/* PRIVATE MEMBER MESSAGING */
+
+async function startPrivateChat(){
+const {data:{user}}=await db.auth.getUser();
+if(!user){message('chatStartMessage','Please log in first.');return}
+const email=el('chatMemberEmail').value.trim().toLowerCase();
+if(!email){message('chatStartMessage','Enter the member email address.');return}
+if(email===user.email?.toLowerCase()){message('chatStartMessage','You cannot start a chat with yourself.');return}
+
+message('chatStartMessage','Searching for member...');
+const {data:members,error}=await db.rpc('find_member_by_email',{p_email:email});
+if(error){message('chatStartMessage','Could not search: '+error.message);return}
+const member=Array.isArray(members)?members[0]:members;
+if(!member){message('chatStartMessage','No member was found with that email address.');return}
+
+message('chatStartMessage','Creating private conversation...');
+const {data:roomId,error:createError}=await db.rpc('create_private_chat',{p_recipient_id:member.user_id});
+if(createError){message('chatStartMessage','Could not create chat: '+createError.message);return}
+
+el('chatMemberEmail').value='';
+message('chatStartMessage','Private conversation ready.');
+await loadPrivateChats();
+await openPrivateChat(roomId);
+}
+
+async function loadPrivateChats(){
+const {data:{user}}=await db.auth.getUser();
+if(!user){
+el('chatLoginNotice').textContent='Please log in to use private messages.';
+el('chatStartArea').classList.add('hidden');
+el('chatConversationListArea').classList.add('hidden');
+return;
+}
+currentUser=user;
+el('chatLoginNotice').textContent='You are logged in as '+user.email;
+el('chatStartArea').classList.remove('hidden');
+el('chatConversationListArea').classList.remove('hidden');
+
+el('privateChatList').textContent='Loading conversations...';
+const {data:memberships,error}=await db.from('chat_room_members')
+.select('room_id').eq('user_id',user.id);
+if(error){el('privateChatList').textContent='Could not load conversations: '+error.message;return}
+const ids=[...new Set((memberships||[]).map(x=>x.room_id))];
+if(!ids.length){el('privateChatList').textContent='No conversations yet. Start one using a member email above.';return}
+
+const {data:rooms,error:roomError}=await db.from('chat_rooms')
+.select('id,created_at').in('id',ids).order('created_at',{ascending:false});
+if(roomError){el('privateChatList').textContent='Could not load chat rooms: '+roomError.message;return}
+
+const entries=await Promise.all((rooms||[]).map(async room=>{
+const {data:partnerData}=await db.rpc('get_chat_partner',{p_room_id:room.id});
+const partner=Array.isArray(partnerData)?partnerData[0]:partnerData;
+const {data:lastMessages}=await db.from('messages').select('message,created_at')
+.eq('room_id',room.id).order('created_at',{ascending:false}).limit(1);
+return {room,partner,last:lastMessages?.[0]};
+}));
+
+el('privateChatList').innerHTML=entries.map(x=>{
+const name=x.partner?.full_name||x.partner?.email||'Church member';
+const preview=x.last?.message||'No messages yet';
+return `<button class="chat-list-button" onclick="openPrivateChat(${Number(x.room.id)})">
+<strong>${escapeHTML(name)}</strong><br>
+<span class="small">${escapeHTML(preview)}</span></button>`;
+}).join('')||'No conversations yet.';
+}
+
+async function openPrivateChat(roomId){
+const {data:{user}}=await db.auth.getUser();
+if(!user){message('chatSendMessage','Please log in first.');return}
+const {data:partnerData,error}=await db.rpc('get_chat_partner',{p_room_id:roomId});
+if(error){alert('Could not open conversation: '+error.message);return}
+const partner=Array.isArray(partnerData)?partnerData[0]:partnerData;
+if(!partner){alert('Conversation member could not be found.');return}
+
+activeRoomId=roomId;
+activeChatPartner=partner.full_name||partner.email||'Church member';
+el('activeChatTitle').textContent='Chat with '+activeChatPartner;
+el('activeChatArea').classList.remove('hidden');
+el('chatConversationListArea').classList.add('hidden');
+el('chatSendMessage').textContent='';
+await loadChatMessages();
+}
+
+async function loadChatMessages(){
+if(!activeRoomId)return;
+const {data:{user}}=await db.auth.getUser();
+if(!user){el('chatMessages').textContent='Please log in again.';return}
+el('chatMessages').textContent='Loading messages...';
+const {data,error}=await db.from('messages')
+.select('id,sender_id,message,created_at')
+.eq('room_id',activeRoomId).order('created_at',{ascending:true});
+if(error){el('chatMessages').textContent='Could not load messages: '+error.message;return}
+if(!data?.length){el('chatMessages').textContent='No messages yet. Send the first message.';return}
+el('chatMessages').innerHTML=data.map(x=>{
+const mine=x.sender_id===user.id;
+return `<div class="chat-message ${mine?'chat-mine':'chat-other'}">
+<div>${escapeHTML(x.message)}</div>
+<div class="chat-time">${mine?'You':escapeHTML(activeChatPartner)} · ${escapeHTML(new Date(x.created_at).toLocaleString())}</div>
+</div>`;
+}).join('');
+}
+
+async function sendChatMessage(){
+const {data:{user}}=await db.auth.getUser();
+if(!user){message('chatSendMessage','Please log in again.');return}
+if(!activeRoomId){message('chatSendMessage','Open a conversation first.');return}
+const text=el('chatMessageInput').value.trim();
+if(!text){message('chatSendMessage','Write a message first.');return}
+if(text.length>4000){message('chatSendMessage','Please keep messages under 4,000 characters.');return}
+
+message('chatSendMessage','Sending...');
+const {error}=await db.from('messages').insert({
+room_id:activeRoomId,
+sender_id:user.id,
+message:text
+});
+if(error){message('chatSendMessage','Could not send message: '+error.message);return}
+el('chatMessageInput').value='';
+message('chatSendMessage','Message sent.');
+await loadChatMessages();
+}
+
+function backToChats(){
+activeRoomId=null;
+activeChatPartner='';
+el('activeChatArea').classList.add('hidden');
+el('chatConversationListArea').classList.remove('hidden');
+loadPrivateChats();
 }
 
 db.auth.onAuthStateChange((event,session)=>{
