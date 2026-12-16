@@ -233,6 +233,49 @@ audio{max-width:100%;width:100%;margin-top:8px}
 </div>
 </section>
 
+<section id="groups" class="hidden">
+  <div class="card">
+    <h2>Church Group Chat</h2>
+    <p id="groupLoginNotice">Loading account...</p>
+
+    <div id="groupListArea">
+      <h3>Create a New Group</h3>
+      <input id="newGroupName" type="text" placeholder="Enter group name">
+      <button onclick="createChurchGroup()">Create Group</button>
+
+      <h3>My Groups</h3>
+      <div id="churchGroupsList">Loading groups...</div>
+    </div>
+
+    <div id="activeGroupArea" class="hidden">
+      <button onclick="backToChurchGroups()">← Back to Groups</button>
+      <h3 id="activeGroupTitle">Group</h3>
+
+      <div id="churchGroupMessages"
+           style="min-height:200px;max-height:400px;overflow-y:auto;padding:10px;border:1px solid #ddd;border-radius:10px;">
+        Messages will appear here.
+      </div>
+
+      <div style="display:flex;gap:8px;margin-top:10px;">
+        <input id="churchGroupMessageInput"
+               type="text"
+               placeholder="Write a message..."
+               style="flex:1">
+        <button onclick="sendChurchGroupMessage()">Send</button>
+      </div>
+
+      <hr>
+
+      <h3>Add a Member</h3>
+      <input id="groupMemberEmail"
+             type="email"
+             placeholder="Registered member's email">
+      <button onclick="addChurchGroupMember()">Add Member</button>
+      <p id="groupMemberNotice"></p>
+    </div>
+  </div>
+</section>
+
 <section id="dashboard" class="hidden">
 <div class="card">
 <h2>Church Dashboard</h2>
