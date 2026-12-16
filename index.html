@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -38,6 +37,12 @@ footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:
 .profile-avatar{width:140px;height:140px;border-radius:50%;object-fit:cover;border:4px solid #0756a8;background:#edf4ff}
 audio{max-width:100%;width:100%;margin-top:8px}
 .file-label{display:block;font-weight:bold;margin-top:12px;color:#073b80}
+
+/* CHURCH MEMBERS DIRECTORY */
+.members-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:14px;margin-top:15px}
+.member-card{background:#f3f7fc;border:1px solid #dce6f2;border-radius:12px;padding:14px 9px;text-align:center;overflow-wrap:anywhere}
+.member-directory-photo{width:100px;height:100px;max-width:100%;border-radius:50%;object-fit:cover;border:3px solid #0756a8;background:#e5effb}
+.member-name{font-weight:bold;color:#073b80;margin-top:10px;font-size:14px}
 </style>
 </head>
 <body>
@@ -58,6 +63,7 @@ audio{max-width:100%;width:100%;margin-top:8px}
 <button onclick="showPage('donations')">Donations</button>
 <button onclick="showPage('notifications')">Notifications</button>
 <button onclick="showPage('messages')">Messages</button>
+<button onclick="showPage('members')">Church Members</button>
 <button onclick="showPage('account')">Login / Register</button>
 <button onclick="showPage('profile')">My Profile</button>
 <button onclick="showPage('dashboard')">Dashboard</button>
@@ -119,6 +125,17 @@ audio{max-width:100%;width:100%;margin-top:8px}
 </select>
 <button class="primary" onclick="saveProfile()">SAVE PROFILE</button>
 <p id="profileMessage" class="notice"></p>
+</div>
+</section>
+
+<section id="members" class="hidden">
+<div class="card">
+<h2>Church Members</h2>
+<p>Meet registered members of C.A.C Oke Itura Awoye.</p>
+<p class="small">Members who have uploaded a profile picture will appear with their picture. Others will have a default image.</p>
+<button class="secondary" onclick="loadChurchMembers()">REFRESH MEMBERS</button>
+<p id="membersMessage" class="notice">Please log in to view church members.</p>
+<div id="membersGrid" class="members-grid"></div>
 </div>
 </section>
 
@@ -384,7 +401,7 @@ let voiceChunks=[];
 let voiceBlob=null;
 let voicePreviewUrl=null;
 
-const pages=['home','account','profile','announcements','activities','sermons','prayers','testimonies','donations','notifications','messages','dashboard'];
+const pages=['home','account','profile','members','announcements','activities','sermons','prayers','testimonies','donations','notifications','messages','dashboard'];
 
 function el(id){return document.getElementById(id)}
 function message(id,text){if(el(id))el(id).textContent=text}
@@ -422,399 +439,55 @@ const profile=await getMemberProfile(userId);
 return profile?.avatar_url||'';
 }
 
-function showPage(page){
-pages.forEach(p=>el(p).classList.add('hidden'));
-el(page).classList.remove('hidden');
-if(page==='dashboard')loadAccount();
-if(page==='profile')loadProfile();
-if(page==='home'||page==='announcements')loadAnnouncements();
-if(page==='home'||page==='activities')loadEvents();
-if(page==='sermons')loadSermons();
-if(page==='home'||page==='testimonies')loadApprovedTestimonies();
-if(page==='donations'){loadDonationForm();loadMyDonations()}
-if(page==='notifications')loadNotifications();
-if(page==='messages')loadPrivateChats();
-}
-
-async function registerMember(){
-const name=el('regName').value.trim();
-const email=el('regEmail').value.trim();
-const password=el('regPassword').value;
-if(!name||!email||!password){message('regMessage','Please complete all fields.');return}
-if(password.length<8){message('regMessage','Password must be at least 8 characters.');return}
-message('regMessage','Creating account...');
-const {error}=await db.auth.signUp({
-email,password,
-options:{data:{full_name:name},emailRedirectTo:'https://olasehindeo331-web.github.io/CAC-OKE-ITURA-AWOYE-ORO-/'}
-});
-if(error){message('regMessage',error.message);return}
-message('regMessage','Registration submitted. Check your email for a confirmation link.');
-}
-
-async function loginMember(){
-const email=el('loginEmail').value.trim();
-const password=el('loginPassword').value;
-message('loginMessage','Signing in...');
-const {data,error}=await db.auth.signInWithPassword({email,password});
-if(error){message('loginMessage',error.message);return}
-currentUser=data.user;
-showPage('dashboard');
-}
-
-async function loadAccount(){
-const {data:{user}}=await db.auth.getUser();
-currentUser=user;
-el('adminTools').classList.add('hidden');
-el('ownerTools').classList.add('hidden');
-el('departmentTools').classList.add('hidden');
-if(!user){
-currentRole='member';currentDepartment='';
-message('userInfo','Please log in to access your dashboard.');return;
-}
-const {data:roles,error}=await db.from('user_roles')
-.select('role,department').eq('user_id',user.id).order('id',{ascending:true});
-if(error){message('userInfo','Logged in. Could not load your role: '+error.message);return}
-currentRole=roles?.some(x=>x.role==='owner')?'owner':
-roles?.some(x=>x.role==='pastor')?'pastor':
-roles?.some(x=>x.role==='department_leader')?'department_leader':'member';
-currentDepartment=roles?.find(x=>x.role==='department_leader')?.department||'';
-message('userInfo','Email: '+user.email+' | Role: '+currentRole+(currentDepartment?' | Department: '+currentDepartment:''));
-if(['owner','pastor'].includes(currentRole)){
-el('adminTools').classList.remove('hidden');
-loadPendingTestimonies();loadAllDonations();
-}
-if(currentRole==='owner'){el('ownerTools').classList.remove('hidden');loadDepartmentLeaders()}
-if(currentRole==='department_leader'){
-el('departmentTools').classList.remove('hidden');
-message('departmentWelcome','Welcome! You manage the '+currentDepartment+' department.');
-loadDepartmentContent();
-}
-}
-
-/* MEMBER PROFILE AND PHOTO UPLOAD */
-
-async function loadProfile(){
+/* CHURCH MEMBERS DIRECTORY LOADER */
+async function loadChurchMembers(){
 const {data:{user},error:authError}=await db.auth.getUser();
+
 if(authError||!user){
-message('profileStatus','Please log in to view your profile.');
-el('profileName').value='';
-el('profileEmail').value='';
+message('membersMessage','Please log in to view church members.');
+el('membersGrid').innerHTML='';
 return;
 }
-currentUser=user;
-message('profileStatus','Your member information');
-el('profileEmail').value=user.email||'';
+
+message('membersMessage','Loading registered church members...');
+el('membersGrid').innerHTML='';
 
 const {data,error}=await db.from('profiles')
-.select('full_name,preferred_language,avatar_url')
-.eq('id',user.id).maybeSingle();
+.select('id,full_name,avatar_url')
+.order('full_name',{ascending:true});
 
-if(error){message('profileMessage','Could not load profile: '+error.message);return}
-
-el('profileName').value=data?.full_name||user.user_metadata?.full_name||'';
-el('profileLanguage').value=data?.preferred_language||'en';
-
-currentUserAvatar=data?.avatar_url||'';
-el('profilePhotoPreview').src=safePhotoUrl(currentUserAvatar)||'https://placehold.co/150x150?text=Member';
-message('photoMessage',currentUserAvatar?'Your profile picture is loaded.':'You have not uploaded a profile picture yet.');
-}
-
-async function uploadProfilePhoto(){
-const {data:{user}}=await db.auth.getUser();
-if(!user){message('photoMessage','Please log in first.');return}
-
-const file=el('profilePhoto').files[0];
-if(!file){message('photoMessage','Please choose a picture first.');return}
-if(!file.type.startsWith('image/')){message('photoMessage','Please select an image file.');return}
-if(file.size>5*1024*1024){message('photoMessage','The picture must not exceed 5 MB.');return}
-
-message('photoMessage','Uploading your picture...');
-
-const extension=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'')||'jpg';
-const path=user.id+'/'+Date.now()+'.'+extension;
-
-const {error:uploadError}=await db.storage.from('member-photos').upload(
-path,file,{
-contentType:file.type,
-upsert:false
-}
-);
-
-if(uploadError){message('photoMessage','Upload failed: '+uploadError.message);return}
-
-const {data:urlData}=db.storage.from('member-photos').getPublicUrl(path);
-const avatar_url=urlData?.publicUrl;
-
-if(!avatar_url){message('photoMessage','Could not create the picture link.');return}
-
-const {data:existing}=await db.from('profiles')
-.select('id').eq('id',user.id).maybeSingle();
-
-let saveResult;
-if(existing){
-saveResult=await db.from('profiles').update({avatar_url}).eq('id',user.id);
-}else{
-saveResult=await db.from('profiles').insert({
-id:user.id,
-full_name:user.user_metadata?.full_name||user.email,
-preferred_language:'en',
-avatar_url
-});
-}
-
-if(saveResult.error){
-message('photoMessage','Picture uploaded, but profile could not be updated: '+saveResult.error.message);
+if(error){
+message('membersMessage','Could not load members: '+error.message);
 return;
 }
 
-currentUserAvatar=avatar_url;
-el('profilePhotoPreview').src=avatar_url;
-el('profilePhoto').value='';
-message('photoMessage','Your profile picture has been uploaded successfully!');
+if(!data||data.length===0){
+message('membersMessage','No member profiles found yet. Members need to save their profiles first.');
+return;
 }
 
-async function saveProfile(){
-const {data:{user}}=await db.auth.getUser();
-if(!user){message('profileMessage','Please log in first.');return}
-const full_name=el('profileName').value.trim();
-const preferred_language=el('profileLanguage').value;
-if(!full_name){message('profileMessage','Please enter your full name.');return}
-message('profileMessage','Saving profile...');
+const fallback='https://placehold.co/150x150?text=Member';
 
-const {data:existing}=await db.from('profiles')
-.select('id').eq('id',user.id).maybeSingle();
+el('membersGrid').innerHTML=data.map(member=>{
+const name=member.full_name||'Church Member';
+const photo=safePhotoUrl(member.avatar_url)||fallback;
 
-let result;
-if(existing){
-result=await db.from('profiles').update({full_name,preferred_language}).eq('id',user.id);
-}else{
-result=await db.from('profiles').insert({
-id:user.id,full_name,preferred_language,
-avatar_url:currentUserAvatar||null
-});
+return `<div class="member-card">
+<img class="member-directory-photo"
+src="${escapeHTML(photo)}"
+alt="${escapeHTML(name)}"
+loading="lazy"
+onerror="this.onerror=null;this.src='${fallback}'">
+<div class="member-name">${escapeHTML(name)}</div>
+</div>`;
+}).join('');
+
+message('membersMessage',data.length+' registered member profile(s) found.');
 }
 
-if(result.error){message('profileMessage','Could not save: '+result.error.message);return}
-message('profileMessage','Profile saved successfully!');
-}
-
-/* LOGOUT */
-
-async function logoutMember(){
-stopChatRealtime();
-cleanupVoiceRecording();
-const {error}=await db.auth.signOut();
-if(error){alert(error.message);return}
-currentUser=null;currentRole='member';currentDepartment='';
-activeRoomId=null;activeChatPartner='';activeChatPartnerId=null;
-currentUserAvatar='';
-showPage('home');
-}
-
-/* AUDIO UPLOAD AND PLAYBACK */
-
-async function uploadChurchAudio(file,category,user,department=''){
-if(!file)return null;
-const allowedExtension=/\.(mp3|wav|ogg|m4a|aac|webm|mp4|mpeg|3gp)$/i;
-if(!file.type.startsWith('audio/')&&!allowedExtension.test(file.name)){
-throw new Error('Please select a valid audio file.');
-}
-if(file.size>25*1024*1024){throw new Error('Audio file must not exceed 25 MB.')}
-const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
-const folder=department?category+'/'+department+'/'+user.id:category+'/'+Date.now()+'/'+user.id;
-const path=folder+'/'+Date.now()+'_'+safeName;
-const {error}=await db.storage.from('church-audio').upload(path,file,{
-contentType:file.type||'application/octet-stream',upsert:false
-});
-if(error)throw error;
-const {data}=db.storage.from('church-audio').getPublicUrl(path);
-return data.publicUrl;
-}
-
-function audioPlayer(url){
-if(!url)return '';
-try{
-const parsed=new URL(url);
-if(!['https:','http:'].includes(parsed.protocol))return '';
-return `<audio controls preload="none" src="${escapeHTML(parsed.href)}"></audio>`;
-}catch(e){return ''}
-}
-
-/* PUBLIC CONTENT LOADERS */
-
-async function loadAnnouncements(){
-const {data,error}=await db.from('announcements')
-.select('title,content,created_at,audio_url')
-.order('created_at',{ascending:false});
-const html=error?'Could not load announcements.':data?.length?
-data.map(x=>`<div class="item"><h3>${escapeHTML(x.title)}</h3>
-<p>${escapeHTML(x.content)}</p>${audioPlayer(x.audio_url)}
-<span class="small">${escapeHTML(x.created_at)}</span></div>`).join(''):'No announcements yet.';
-el('announcementList').innerHTML=html;
-el('homeAnnouncements').innerHTML=html;
-}
-
-async function loadEvents(){
-const {data,error}=await db.from('events')
-.select('title,description,event_date,audio_url')
-.order('event_date',{ascending:true});
-const html=error?'Could not load activities.':data?.length?
-data.map(x=>`<div class="item"><h3>${escapeHTML(x.title)}</h3>
-<p>${escapeHTML(x.description)}</p>${audioPlayer(x.audio_url)}
-<span class="small">${escapeHTML(x.event_date||'Date not set')}</span></div>`).join(''):'No activities yet.';
-el('activityList').innerHTML=html;
-el('homeActivities').innerHTML=html;
-}
-
-async function loadSermons(){
-const {data,error}=await db.from('sermons')
-.select('title,preacher,video_url,description,audio_url')
-.order('created_at',{ascending:false});
-if(error){el('sermonList').textContent='Could not load sermons.';return}
-el('sermonList').innerHTML=data?.length?data.map(x=>`
-<div class="item"><h3>${escapeHTML(x.title)}</h3>
-<p>Preacher: ${escapeHTML(x.preacher)}</p><p>${escapeHTML(x.description)}</p>
-${audioPlayer(x.audio_url)}${safeVideoLink(x.video_url)}</div>`).join(''):'No sermons yet.';
-}
-
-function safeVideoLink(url){
-try{
-const parsed=new URL(url);
-if(!['https:','http:'].includes(parsed.protocol))return '';
-return '<a target="_blank" rel="noopener" href="'+escapeHTML(parsed.href)+'">Watch Sermon</a>';
-}catch(e){return ''}
-}
-
-async function submitPrayer(){
-const {data:{user}}=await db.auth.getUser();
-if(!user){message('prayerMessage','Please log in before submitting a prayer request.');showPage('account');return}
-const request=el('prayerText').value.trim();
-if(!request){message('prayerMessage','Please write your prayer request.');return}
-const {error}=await db.from('prayer_requests').insert({user_id:user.id,request,is_private:el('privatePrayer').checked});
-if(error){message('prayerMessage',error.message);return}
-el('prayerText').value='';
-message('prayerMessage','Your prayer request has been submitted.');
-}
-
-/* TESTIMONIES */
-
-async function submitTestimony(){
-const {data:{user}}=await db.auth.getUser();
-if(!user){message('testimonyMessage','Please log in before submitting a testimony.');return}
-const testimony=el('testimonyText').value.trim();
-if(!testimony){message('testimonyMessage','Please write your testimony.');return}
-if(testimony.length>5000){message('testimonyMessage','Please keep your testimony under 5,000 characters.');return}
-message('testimonyMessage','Submitting your testimony...');
-const {data:profile}=await db.from('profiles').select('full_name').eq('id',user.id).maybeSingle();
-const full_name=profile?.full_name||user.user_metadata?.full_name||'Church Member';
-const {error}=await db.from('testimonies').insert({user_id:user.id,full_name,testimony,status:'pending'});
-if(error){message('testimonyMessage','Could not submit: '+error.message);return}
-el('testimonyText').value='';
-message('testimonyMessage','Thank you! Your testimony has been submitted for review.');
-}
-
-async function loadApprovedTestimonies(){
-const {data,error}=await db.from('testimonies').select('full_name,testimony,created_at')
-.eq('status','approved').order('created_at',{ascending:false});
-if(error){el('testimonyList').textContent='Could not load testimonies.';el('homeTestimonies').textContent='Could not load testimonies.';return}
-const html=data?.length?data.map(x=>`<div class="item"><strong>${escapeHTML(x.full_name)}</strong>
-<p>${escapeHTML(x.testimony)}</p><span class="small">${escapeHTML(x.created_at)}</span></div>`).join(''):'No approved testimonies yet.';
-el('testimonyList').innerHTML=html;
-el('homeTestimonies').innerHTML=html;
-}
-
-async function loadPendingTestimonies(){
-if(!['owner','pastor'].includes(currentRole))return;
-const {data,error}=await db.from('testimonies').select('id,full_name,testimony,created_at')
-.eq('status','pending').order('created_at',{ascending:true});
-if(error){el('pendingTestimonyList').textContent='Could not load: '+error.message;return}
-if(!data?.length){el('pendingTestimonyList').textContent='No pending testimonies.';return}
-el('pendingTestimonyList').innerHTML=data.map(x=>`
-<div class="item"><strong>${escapeHTML(x.full_name)}</strong><p>${escapeHTML(x.testimony)}</p>
-<span class="small">Submitted: ${escapeHTML(x.created_at)}</span><br><br>
-<button class="success" onclick="reviewTestimony(${Number(x.id)},'approved')">APPROVE</button>
-<button class="danger" onclick="reviewTestimony(${Number(x.id)},'rejected')">REJECT</button></div>`).join('');
-}
-
-async function reviewTestimony(id,status){
-if(!['owner','pastor'].includes(currentRole)){alert('Only the Owner or Pastor can review testimonies.');return}
-const action=status==='approved'?'approve':'reject';
-if(!confirm('Are you sure you want to '+action+' this testimony?'))return;
-const {data:{user}}=await db.auth.getUser();
-if(!user){alert('Please log in again.');return}
-const {error}=await db.from('testimonies').update({status,reviewed_by:user.id,reviewed_at:new Date().toISOString()}).eq('id',id).eq('status','pending');
-if(error){alert('Could not update testimony: '+error.message);return}
-alert('Testimony '+action+'d successfully.');
-loadPendingTestimonies();loadApprovedTestimonies();
-}
-
-/* DONATIONS */
-
-async function loadDonationForm(){
-const {data:{user}}=await db.auth.getUser();
-if(!user){message('donationMessage','Please log in before submitting a donation record.');return}
-currentUser=user;
-const {data:profile}=await db.from('profiles').select('full_name').eq('id',user.id).maybeSingle();
-el('donationName').value=profile?.full_name||user.user_metadata?.full_name||'';
-message('donationMessage','You are logged in. Complete the donation details below.');
-}
-
-async function submitDonation(){
-const {data:{user}}=await db.auth.getUser();
-if(!user){message('donationMessage','Please log in before submitting.');showPage('account');return}
-const full_name=el('donationName').value.trim();
-const donation_type=el('donationType').value;
-const amount=Number(el('donationAmount').value);
-const payment_reference=el('donationReference').value.trim()||null;
-if(!full_name||!donation_type||!Number.isFinite(amount)||amount<=0){
-message('donationMessage','Enter your name, choose a donation type and enter a valid amount.');return}
-message('donationMessage','Submitting donation record...');
-const {error}=await db.from('donations').insert({user_id:user.id,full_name,donation_type,amount,payment_reference,payment_status:'pending'});
-if(error){message('donationMessage','Could not submit: '+error.message);return}
-el('donationAmount').value='';el('donationReference').value='';el('donationType').value='';
-message('donationMessage','Donation record submitted successfully. It is awaiting confirmation.');
-loadMyDonations();
-}
-
-async function loadMyDonations(){
-const {data:{user}}=await db.auth.getUser();
-if(!user){el('myDonationList').textContent='Please log in to view your donation records.';return}
-const {data,error}=await db.from('donations').select('donation_type,amount,payment_reference,payment_status,created_at')
-.eq('user_id',user.id).order('created_at',{ascending:false});
-if(error){el('myDonationList').textContent='Could not load records: '+error.message;return}
-if(!data?.length){el('myDonationList').textContent='No donation records yet.';return}
-el('myDonationList').innerHTML=data.map(x=>`<div class="item"><strong>${escapeHTML(x.donation_type)}</strong>
-<p>Amount: ₦${Number(x.amount).toLocaleString('en-NG')}</p>
-<p>Reference: ${escapeHTML(x.payment_reference||'Not provided')}</p>
-<p>Status: <strong>${escapeHTML((x.payment_status||'').toUpperCase())}</strong></p>
-<span class="small">${escapeHTML(x.created_at)}</span></div>`).join('');
-}
-
-async function loadAllDonations(){
-if(!['owner','pastor'].includes(currentRole))return;
-const {data,error}=await db.from('donations').select('id,user_id,full_name,donation_type,amount,payment_reference,payment_status,created_at').order('created_at',{ascending:false});
-if(error){el('allDonationList').textContent='Could not load donations: '+error.message;return}
-if(!data?.length){el('allDonationList').textContent='No donation records yet.';return}
-el('allDonationList').innerHTML=data.map(x=>`<div class="item"><strong>${escapeHTML(x.full_name)}</strong>
-<p>Type: ${escapeHTML(x.donation_type)}</p><p>Amount: ₦${Number(x.amount).toLocaleString('en-NG')}</p>
-<p>Reference: ${escapeHTML(x.payment_reference||'Not provided')}</p>
-<p>Status: <strong>${escapeHTML((x.payment_status||'').toUpperCase())}</strong></p>
-<span class="small">${escapeHTML(x.created_at)}</span><br><br>
-<button class="success" onclick="updateDonation(${Number(x.id)},'confirmed')">CONFIRM</button>
-<button class="danger" onclick="updateDonation(${Number(x.id)},'rejected')">REJECT</button></div>`).join('');
-}
-
-async function updateDonation(id,status){
-if(!['owner','pastor'].includes(currentRole)){alert('Only the Owner or Pastor can update donation records.');return}
-const action=status==='confirmed'?'confirm':'reject';
-if(!confirm('Are you sure you want to '+action+' this donation record?'))return;
-const {error}=await db.from('donations').update({payment_status:status}).eq('id',id);
-if(error){alert('Could not update donation: '+error.message);return}
-alert('Donation record updated.');
-loadAllDonations();
-}
-
-/* NOTIFICATIONS */
+function showPage(page){
+pages.forEach(p=>el(p).classList.add('hidden'));
+el(page).classList.remove('h/* NOTIFICATIONS */
 
 async function loadNotifications(){
 const {data:{user}}=await db.auth.getUser();
@@ -1184,71 +857,4 @@ const roomId=activeRoomId;
 const {data:{user}}=await db.auth.getUser();
 if(!user){el('chatMessages').textContent='Please log in again.';return}
 el('chatMessages').textContent='Loading messages...';
-const {data,error}=await db.from('messages')
-.select('id,sender_id,message,content,created_at')
-.eq('room_id',roomId).order('created_at',{ascending:true});
-if(error){el('chatMessages').textContent='Could not load messages: '+error.message;return}
-if(Number(activeRoomId)!==Number(roomId))return;
-if(!data?.length){el('chatMessages').textContent='No messages yet. Send the first message.';return}
-
-const rendered=await Promise.all(data.map(async x=>{
-const mine=x.sender_id===user.id;
-let body='';
-if(x.content&&x.content.startsWith('voice:')){
-const path=x.content.slice(6);
-const {data:signed,error:signedError}=await db.storage.from('chat-voice').createSignedUrl(path,3600);
-body=signed?.signedUrl?
-`<div><strong>🎙️ Voice message</strong><audio controls preload="none" src="${escapeHTML(signed.signedUrl)}"></audio></div>`:
-'<p>🎙️ Voice message (audio could not be loaded).</p>';
-}else{
-body='<div>'+escapeHTML(x.message)+'</div>';
-}
-const senderName=mine?'You':activeChatPartner;
-const senderPhoto=mine?currentUserAvatar:activeChatPartnerAvatar;
-return `<div class="chat-message ${mine?'chat-mine':'chat-other'}">
-${avatarHTML(senderPhoto,senderName,'chat-avatar')}
-<div class="chat-content">${body}
-<div class="chat-time">${escapeHTML(senderName)} · ${escapeHTML(new Date(x.created_at).toLocaleString())}</div>
-</div></div>`;
-}));
-
-if(Number(activeRoomId)!==Number(roomId))return;
-el('chatMessages').innerHTML=rendered.join('');
-}
-
-async function sendChatMessage(){
-const {data:{user}}=await db.auth.getUser();
-if(!user){message('chatSendMessage','Please log in again.');return}
-if(!activeRoomId){message('chatSendMessage','Open a conversation first.');return}
-const text=el('chatMessageInput').value.trim();
-if(!text){message('chatSendMessage','Write a message first.');return}
-if(text.length>4000){message('chatSendMessage','Please keep messages under 4,000 characters.');return}
-message('chatSendMessage','Sending...');
-const {error}=await db.from('messages').insert({room_id:activeRoomId,sender_id:user.id,message:text});
-if(error){message('chatSendMessage','Could not send message: '+error.message);return}
-el('chatMessageInput').value='';
-message('chatSendMessage','Message sent.');
-await loadChatMessages();await loadPrivateChats();
-}
-
-function backToChats(){
-stopChatRealtime();cleanupVoiceRecording();
-activeRoomId=null;activeChatPartner='';activeChatPartnerId=null;activeChatPartnerAvatar='';
-el('activeChatArea').classList.add('hidden');
-el('chatConversationListArea').classList.remove('hidden');
-loadPrivateChats();
-}
-
-db.auth.onAuthStateChange((event,session)=>{
-currentUser=session?.user||null;
-if(event==='SIGNED_OUT'){
-stopChatRealtime();cleanupVoiceRecording();
-activeRoomId=null;activeChatPartner='';activeChatPartnerId=null;
-currentUserAvatar='';
-}
-});
-
-showPage('home');
-</script>
-</body>
-</html>
+const 
