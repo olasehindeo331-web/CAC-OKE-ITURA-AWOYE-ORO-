@@ -1402,6 +1402,7 @@ loadPrivateChats();
 
 let activeChurchGroupId = null;
 let activeChurchGroupName = '';
+let activeChurchGroupOwnerId = null;
 
 async function loadChurchGroups(){
   const {data:{user}} = await db.auth.getUser();
