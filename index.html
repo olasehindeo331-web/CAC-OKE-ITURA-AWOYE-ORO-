@@ -1240,51 +1240,10 @@ await loadChatMessages();
 subscribeToChatMessages(roomId);
 }
 
-
 async function loadChatMessages(){
 if(!activeRoomId)return;
-
 const roomId=activeRoomId;
 const {data:{user}}=await db.auth.getUser();
-
-if(!user){
-el('chatMessages').textContent='Please log in again.';
-return;
-}
-
+if(!user){el('chatMessages').textContent='Please log in again.';return}
 el('chatMessages').textContent='Loading messages...';
-
-const {data:messages,error}=await db
-.from('messages')
-.select('*')
-.eq('room_id',roomId)
-.order('created_at',{ascending:true});
-
-if(error){
-el('chatMessages').textContent='Could not load messages: '+error.message;
-return;
-}
-
-if(!messages||messages.length===0){
-el('chatMessages').textContent='No messages yet. Start the conversation.';
-return;
-}
-
-el('chatMessages').innerHTML=messages.map(msg=>{
-const mine=msg.sender_id===user.id;
-const content=escapeHTML(msg.content||'');
-const time=msg.created_at
-?new Date(msg.created_at).toLocaleString()
-:'';
-
-return `
-<div style="display:flex;justify-content:${mine?'flex-end':'flex-start'};margin:8px 0">
-<div style="max-width:80%;padding:10px 13px;border-radius:12px;background:${mine?'#dbeafe':'#f1f5f9'}">
-<div style="overflow-wrap:anywhere">${content}</div>
-<small style="color:#64748b">${mine?'You':'Member'} • ${escapeHTML(time)}</small>
-</div>
-</div>`;
-}).join('');
-
-el('chatMessages').scrollTop=el('chatMessages').scrollHeight;
-}
+const 
