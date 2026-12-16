@@ -1499,8 +1499,6 @@ async function createChurchGroup(){
   await openChurchGroup(data);
 }
 
-db.auth.onAuthStateChange((event,session)=>{
-
 async function openChurchGroup(groupId){
   activeChurchGroupId = groupId;
 
@@ -1645,6 +1643,7 @@ async function addChurchGroupMember(){
   el('groupMemberNotice').textContent =
     'Member added successfully!';
 }
+
 db.auth.onAuthStateChange((event,session)=>{
 currentUser=session?.user||null;
 if(event==='SIGNED_OUT'){
