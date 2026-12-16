@@ -1107,47 +1107,102 @@ message('chatStartMessage','Private conversation ready.');
 await loadPrivateChats();await openPrivateChat(roomId);
 }
 
+
 async function loadPrivateChats(){
-const {data:{user}}=await db.auth.getUser();
-if(!user){
-el('chatLoginNotice').textContent='Please log in to use private messages.';
-el('chatStartArea').classList.add('hidden');
-el('chatConversationListArea').classList.add('hidden');
-return;
+  const {data:{user}}=await db.auth.getUser();
+
+  if(!user){
+    el('chatLoginNotice').textContent='Please log in to use private messages.';
+    el('chatStartArea').classList.add('hidden');
+    el('chatConversationListArea').classList.add('hidden');
+    return;
+  }
+
+  currentUser=user;
+  el('chatLoginNotice').textContent='You are logged in as '+user.email;
+  el('chatStartArea').classList.remove('hidden');
+  el('chatConversationListArea').classList.remove('hidden');
+  el('privateChatList').textContent='Loading conversations...';
+
+  const {data:memberships,error}=await db
+    .from('chat_room_members')
+    .select('room_id,user_id')
+    .eq('user_id',user.id);
+
+  if(error){
+    el('privateChatList').textContent='Could not load conversations: '+error.message;
+    return;
+  }
+
+  const ids=[...new Set((memberships||[]).map(x=>x.room_id))];
+
+  if(!ids.length){
+    el('privateChatList').textContent='No conversations yet. Start one using a member email above.';
+    return;
+  }
+
+  const {data:allMembers}=await db
+    .from('chat_room_members')
+    .select('room_id,user_id')
+    .in('room_id',ids);
+
+  const {data:rooms,error:roomError}=await db
+    .from('chat_rooms')
+    .select('id,created_at')
+    .in('id',ids)
+    .order('created_at',{ascending:false});
+
+  if(roomError){
+    el('privateChatList').textContent='Could not load chat rooms: '+roomError.message;
+    return;
+  }
+
+  const entries=await Promise.all((rooms||[]).map(async room=>{
+
+    const otherMember=(allMembers||[]).find(
+      m=>String(m.room_id)===String(room.id)&&m.user_id!==user.id
+    );
+
+    let partnerId=otherMember?.user_id||null;
+    let partner=null;
+
+    if(!partnerId){
+      const {data:partnerData}=await db.rpc(
+        'get_chat_partner',
+        {p_room_id:room.id}
+      );
+
+      partner=Array.isArray(partnerData)?partnerData[0]:partnerData;
+      partnerId=partner?.user_id||partner?.id||null;
+    }
+
+    const profile=partnerId?await getMemberProfile(partnerId):null;
+
+    const {data:lastMessages}=await db
+      .from('messages')
+      .select('message,created_at')
+      .eq('room_id',room.id)
+      .order('created_at',{ascending:false})
+      .limit(1);
+
+    return {room,partner,partnerId,profile,last:lastMessages?.[0]};
+  }));
+
+  el('privateChatList').innerHTML=entries.map(x=>{
+    const name=x.profile?.full_name||x.partner?.full_name||x.partner?.email||'Church member';
+    const photo=x.profile?.avatar_url||'';
+    const preview=x.last?.message||'No messages yet';
+
+    return `<button class="chat-list-button" onclick="openPrivateChat(${Number(x.room.id)})">
+      ${avatarHTML(photo,name)}
+      <span class="chat-content">
+        <strong>${escapeHTML(name)}</strong><br>
+        <span class="small">${escapeHTML(preview)}</span>
+      </span>
+    </button>`;
+  }).join('')||'No conversations yet.';
 }
-currentUser=user;
-el('chatLoginNotice').textContent='You are logged in as '+user.email;
-el('chatStartArea').classList.remove('hidden');
-el('chatConversationListArea').classList.remove('hidden');
-el('privateChatList').textContent='Loading conversations...';
 
-const {data:memberships,error}=await db.from('chat_room_members').select('room_id').eq('user_id',user.id);
-if(error){el('privateChatList').textContent='Could not load conversations: '+error.message;return}
-const ids=[...new Set((memberships||[]).map(x=>x.room_id))];
-if(!ids.length){el('privateChatList').textContent='No conversations yet. Start one using a member email above.';return}
-const {data:rooms,error:roomError}=await db.from('chat_rooms').select('id,created_at').in('id',ids).order('created_at',{ascending:false});
-if(roomError){el('privateChatList').textContent='Could not load chat rooms: '+roomError.message;return}
-
-const entries=await Promise.all((rooms||[]).map(async room=>{
-const {data:partnerData}=await db.rpc('get_chat_partner',{p_room_id:room.id});
-const partner=Array.isArray(partnerData)?partnerData[0]:partnerData;
-const partnerId=partner?.user_id||partner?.id||null;
-const profile=partnerId?await getMemberProfile(partnerId):null;
-const {data:lastMessages}=await db.from('messages').select('message,created_at')
-.eq('room_id',room.id).order('created_at',{ascending:false}).limit(1);
-return {room,partner,partnerId,profile,last:lastMessages?.[0]};
-}));
-
-el('privateChatList').innerHTML=entries.map(x=>{
-const name=x.profile?.full_name||x.partner?.full_name||x.partner?.email||'Church member';
-const photo=x.profile?.avatar_url||'';
-const preview=x.last?.message||'No messages yet';
-return `<button class="chat-list-button" onclick="openPrivateChat(${Number(x.room.id)})">
-${avatarHTML(photo,name)}
-<span class="chat-content"><strong>${escapeHTML(name)}</strong><br>
-<span class="small">${escapeHTML(preview)}</span></span></button>`;
-}).join('')||'No conversations yet.';
-}
 
 async function openPrivateChat(roomId){
 cleanupVoiceRecording();
