@@ -1587,6 +1587,65 @@ async function backToChurchGroups(){
   await loadChurchGroups();
 }
 
+async function sendChurchGroupMessage(){
+  const input = el('churchGroupMessageInput');
+  const message = input.value.trim();
+
+  if(!message || !activeChurchGroupId)return;
+
+  const {data:{user}} = await db.auth.getUser();
+
+  if(!user){
+    alert('Please log in first.');
+    return;
+  }
+
+  const {error} = await db
+    .from('church_group_messages')
+    .insert({
+      group_id:activeChurchGroupId,
+      sender_id:user.id,
+      message:message
+    });
+
+  if(error){
+    alert('Message failed: ' + error.message);
+    return;
+  }
+
+  input.value = '';
+  await loadChurchGroupMessages();
+}
+
+async function addChurchGroupMember(){
+  const email = el('groupMemberEmail').value.trim();
+
+  if(!email || !activeChurchGroupId){
+    alert('Enter the registered member email.');
+    return;
+  }
+
+  el('groupMemberNotice').textContent = 'Adding member...';
+
+  const {error} = await db.rpc(
+    'add_church_group_member_by_email',
+    {
+      p_group_id:activeChurchGroupId,
+      p_email:email
+    }
+  );
+
+  if(error){
+    el('groupMemberNotice').textContent =
+      'Could not add member: ' + error.message;
+    return;
+  }
+
+  el('groupMemberEmail').value = '';
+  el('groupMemberNotice').textContent =
+    'Member added successfully!';
+}
+
 currentUser=session?.user||null;
 if(event==='SIGNED_OUT'){
 stopChatRealtime();cleanupVoiceRecording();
