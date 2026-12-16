@@ -1500,6 +1500,93 @@ async function createChurchGroup(){
 }
 
 db.auth.onAuthStateChange((event,session)=>{
+
+async function openChurchGroup(groupId){
+  activeChurchGroupId = groupId;
+
+  el('groupListArea').classList.add('hidden');
+  el('activeGroupArea').classList.remove('hidden');
+
+  const {data:group,error} = await db
+    .from('church_groups')
+    .select('id,group_name')
+    .eq('id',groupId)
+    .single();
+
+  if(error){
+    alert('Could not open group: ' + error.message);
+    return;
+  }
+
+  activeChurchGroupName = group.group_name;
+  el('activeGroupTitle').textContent = group.group_name;
+
+  await loadChurchGroupMessages();
+}
+
+async function loadChurchGroupMessages(){
+  if(!activeChurchGroupId)return;
+
+  el('churchGroupMessages').textContent = 'Loading messages...';
+
+  const {data:messages,error} = await db
+    .from('church_group_messages')
+    .select('id,group_id,sender_id,message,created_at')
+    .eq('group_id',activeChurchGroupId)
+    .order('created_at',{ascending:true});
+
+  if(error){
+    el('churchGroupMessages').textContent =
+      'Could not load messages: ' + error.message;
+    return;
+  }
+
+  if(!messages || messages.length === 0){
+    el('churchGroupMessages').textContent =
+      'No messages yet. Start the conversation!';
+    return;
+  }
+
+  const {data:{user}} = await db.auth.getUser();
+
+  const senderIds = [...new Set(messages.map(m => m.sender_id))];
+  const profiles = {};
+
+  for(const senderId of senderIds){
+    profiles[senderId] = await getMemberProfile(senderId);
+  }
+
+  el('churchGroupMessages').innerHTML = messages.map(message => {
+    const profile = profiles[message.sender_id];
+    const senderName = profile?.full_name || 'Church Member';
+    const mine = user && message.sender_id === user.id;
+
+    return `
+      <div class="chat-message ${mine ? 'chat-mine' : 'chat-other'}">
+        ${avatarHTML(profile?.avatar_url,senderName,'chat-avatar')}
+        <div class="chat-content">
+          <strong>${escapeHTML(senderName)}</strong>
+          <div>${escapeHTML(message.message)}</div>
+          <small>${new Date(message.created_at).toLocaleString()}</small>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  el('churchGroupMessages').scrollTop =
+    el('churchGroupMessages').scrollHeight;
+}
+
+async function backToChurchGroups(){
+  activeChurchGroupId = null;
+  activeChurchGroupName = '';
+
+  el('activeGroupArea').classList.add('hidden');
+  el('groupListArea').classList.remove('hidden');
+
+  await loadChurchGroups();
+}
+
 currentUser=session?.user||null;
 if(event==='SIGNED_OUT'){
 stopChatRealtime();cleanupVoiceRecording();
