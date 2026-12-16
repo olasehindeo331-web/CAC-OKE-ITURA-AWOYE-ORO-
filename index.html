@@ -32,6 +32,7 @@ footer{text-align:center;padding:25px;background:#052b60;color:white;margin-top:
 .chat-time{font-size:11px;color:#66758a;margin-top:5px}
 .chat-list-button{width:100%;text-align:left;padding:13px;background:#edf4ff;border:0;border-radius:8px;margin:6px 0;cursor:pointer}
 audio{max-width:100%;width:100%;margin-top:8px}
+.file-label{display:block;font-weight:bold;margin-top:12px;color:#073b80}
 </style>
 </head>
 <body>
@@ -237,6 +238,8 @@ audio{max-width:100%;width:100%;margin-top:8px}
 <h3>Publish Announcement</h3>
 <input id="announcementTitle" placeholder="Announcement title">
 <textarea id="announcementContent" placeholder="Announcement details"></textarea>
+<label class="file-label">Announcement Audio (optional)</label>
+<input type="file" id="announcementAudio" accept="audio/*">
 <button class="primary" onclick="publishAnnouncement()">PUBLISH</button>
 </div>
 
@@ -245,6 +248,8 @@ audio{max-width:100%;width:100%;margin-top:8px}
 <input id="eventTitle" placeholder="Activity title">
 <textarea id="eventDescription" placeholder="Activity details"></textarea>
 <input id="eventDate" type="datetime-local">
+<label class="file-label">Activity Audio (optional)</label>
+<input type="file" id="eventAudio" accept="audio/*">
 <button class="primary" onclick="publishEvent()">PUBLISH ACTIVITY</button>
 </div>
 
@@ -254,6 +259,8 @@ audio{max-width:100%;width:100%;margin-top:8px}
 <input id="sermonPreacher" placeholder="Preacher">
 <input id="sermonVideo" placeholder="YouTube video link">
 <textarea id="sermonDescription" placeholder="Sermon description"></textarea>
+<label class="file-label">Sermon Audio (optional)</label>
+<input type="file" id="sermonAudio" accept="audio/*">
 <button class="primary" onclick="publishSermon()">PUBLISH SERMON</button>
 </div>
 
@@ -307,6 +314,8 @@ audio{max-width:100%;width:100%;margin-top:8px}
 <h3>Publish Department Announcement</h3>
 <input id="deptAnnouncementTitle" placeholder="Announcement title">
 <textarea id="deptAnnouncementContent" placeholder="Announcement details"></textarea>
+<label class="file-label">Department Announcement Audio (optional)</label>
+<input type="file" id="deptAnnouncementAudio" accept="audio/*">
 <button class="primary" onclick="publishDepartmentAnnouncement()">PUBLISH ANNOUNCEMENT</button>
 <p id="deptAnnouncementMessage" class="notice"></p>
 </div>
@@ -315,6 +324,8 @@ audio{max-width:100%;width:100%;margin-top:8px}
 <input id="deptEventTitle" placeholder="Activity title">
 <textarea id="deptEventDescription" placeholder="Activity details"></textarea>
 <input id="deptEventDate" type="datetime-local">
+<label class="file-label">Department Activity Audio (optional)</label>
+<input type="file" id="deptEventAudio" accept="audio/*">
 <button class="primary" onclick="publishDepartmentEvent()">PUBLISH ACTIVITY</button>
 <p id="deptEventMessage" class="notice"></p>
 </div>
@@ -472,32 +483,108 @@ activeRoomId=null;activeChatPartner='';
 showPage('home');
 }
 
+/* AUDIO UPLOAD AND PLAYBACK */
+
+async function uploadChurchAudio(file,category,user,department=''){
+if(!file)return null;
+
+const allowedExtension=/\.(mp3|wav|ogg|m4a|aac|webm|mp4|mpeg|3gp)$/i;
+if(!file.type.startsWith('audio/')&&!allowedExtension.test(file.name)){
+throw new Error('Please select a valid audio file.');
+}
+
+if(file.size>25*1024*1024){
+throw new Error('Audio file must not exceed 25 MB.');
+}
+
+const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+const folder=department
+?category+'/'+department+'/'+user.id
+:category+'/'+Date.now()+'/'+user.id;
+
+const path=folder+'/'+Date.now()+'_'+safeName;
+
+const {error}=await db.storage.from('church-audio').upload(
+path,file,{
+contentType:file.type||'application/octet-stream',
+upsert:false
+}
+);
+
+if(error)throw error;
+
+const {data}=db.storage.from('church-audio').getPublicUrl(path);
+return data.publicUrl;
+}
+
+function audioPlayer(url){
+if(!url)return '';
+try{
+const parsed=new URL(url);
+if(!['https:','http:'].includes(parsed.protocol))return '';
+return `<audio controls preload="none" src="${escapeHTML(parsed.href)}"></audio>`;
+}catch(e){return ''}
+}
+
+/* PUBLIC CONTENT LOADERS */
+
 async function loadAnnouncements(){
-const {data,error}=await db.from('announcements').select('title,content,created_at').order('created_at',{ascending:false});
+const {data,error}=await db.from('announcements')
+.select('title,content,created_at,audio_url')
+.order('created_at',{ascending:false});
+
 const html=error?'Could not load announcements.':data?.length?
-data.map(x=>`<div class="item"><h3>${escapeHTML(x.title)}</h3><p>${escapeHTML(x.content)}</p><span class="small">${escapeHTML(x.created_at)}</span></div>`).join(''):'No announcements yet.';
-el('announcementList').innerHTML=html;el('homeAnnouncements').innerHTML=html;
+data.map(x=>`<div class="item">
+<h3>${escapeHTML(x.title)}</h3>
+<p>${escapeHTML(x.content)}</p>
+${audioPlayer(x.audio_url)}
+<span class="small">${escapeHTML(x.created_at)}</span>
+</div>`).join(''):'No announcements yet.';
+
+el('announcementList').innerHTML=html;
+el('homeAnnouncements').innerHTML=html;
 }
 
 async function loadEvents(){
-const {data,error}=await db.from('events').select('title,description,event_date').order('event_date',{ascending:true});
+const {data,error}=await db.from('events')
+.select('title,description,event_date,audio_url')
+.order('event_date',{ascending:true});
+
 const html=error?'Could not load activities.':data?.length?
-data.map(x=>`<div class="item"><h3>${escapeHTML(x.title)}</h3><p>${escapeHTML(x.description)}</p><span class="small">${escapeHTML(x.event_date||'Date not set')}</span></div>`).join(''):'No activities yet.';
-el('activityList').innerHTML=html;el('homeActivities').innerHTML=html;
+data.map(x=>`<div class="item">
+<h3>${escapeHTML(x.title)}</h3>
+<p>${escapeHTML(x.description)}</p>
+${audioPlayer(x.audio_url)}
+<span class="small">${escapeHTML(x.event_date||'Date not set')}</span>
+</div>`).join(''):'No activities yet.';
+
+el('activityList').innerHTML=html;
+el('homeActivities').innerHTML=html;
 }
 
 async function loadSermons(){
-const {data,error}=await db.from('sermons').select('title,preacher,video_url,description').order('created_at',{ascending:false});
+const {data,error}=await db.from('sermons')
+.select('title,preacher,video_url,description,audio_url')
+.order('created_at',{ascending:false});
+
 if(error){el('sermonList').textContent='Could not load sermons.';return}
+
 el('sermonList').innerHTML=data?.length?data.map(x=>`
-<div class="item"><h3>${escapeHTML(x.title)}</h3><p>Preacher: ${escapeHTML(x.preacher)}</p>
-<p>${escapeHTML(x.description)}</p>${safeVideoLink(x.video_url)}</div>`).join(''):'No sermons yet.';
+<div class="item">
+<h3>${escapeHTML(x.title)}</h3>
+<p>Preacher: ${escapeHTML(x.preacher)}</p>
+<p>${escapeHTML(x.description)}</p>
+${audioPlayer(x.audio_url)}
+${safeVideoLink(x.video_url)}
+</div>`).join(''):'No sermons yet.';
 }
 
 function safeVideoLink(url){
-try{const parsed=new URL(url);if(!['https:','http:'].includes(parsed.protocol))return '';
-return '<a target="_blank" rel="noopener" href="'+escapeHTML(parsed.href)+'">Watch Sermon</a>'}
-catch(e){return ''}
+try{
+const parsed=new URL(url);
+if(!['https:','http:'].includes(parsed.protocol))return '';
+return '<a target="_blank" rel="noopener" href="'+escapeHTML(parsed.href)+'">Watch Sermon</a>';
+}catch(e){return ''}
 }
 
 async function submitPrayer(){
@@ -507,10 +594,12 @@ const request=el('prayerText').value.trim();
 if(!request){message('prayerMessage','Please write your prayer request.');return}
 const {error}=await db.from('prayer_requests').insert({user_id:user.id,request,is_private:el('privatePrayer').checked});
 if(error){message('prayerMessage',error.message);return}
-el('prayerText').value='';message('prayerMessage','Your prayer request has been submitted.');
+el('prayerText').value='';
+message('prayerMessage','Your prayer request has been submitted.');
 }
 
 /* TESTIMONIES */
+
 async function submitTestimony(){
 const {data:{user}}=await db.auth.getUser();
 if(!user){message('testimonyMessage','Please log in before submitting a testimony.');return}
@@ -522,7 +611,8 @@ const {data:profile}=await db.from('profiles').select('full_name').eq('id',user.
 const full_name=profile?.full_name||user.user_metadata?.full_name||'Church Member';
 const {error}=await db.from('testimonies').insert({user_id:user.id,full_name,testimony,status:'pending'});
 if(error){message('testimonyMessage','Could not submit: '+error.message);return}
-el('testimonyText').value='';message('testimonyMessage','Thank you! Your testimony has been submitted for review.');
+el('testimonyText').value='';
+message('testimonyMessage','Thank you! Your testimony has been submitted for review.');
 }
 
 async function loadApprovedTestimonies(){
@@ -531,7 +621,8 @@ const {data,error}=await db.from('testimonies').select('full_name,testimony,crea
 if(error){el('testimonyList').textContent='Could not load testimonies.';el('homeTestimonies').textContent='Could not load testimonies.';return}
 const html=data?.length?data.map(x=>`<div class="item"><strong>${escapeHTML(x.full_name)}</strong>
 <p>${escapeHTML(x.testimony)}</p><span class="small">${escapeHTML(x.created_at)}</span></div>`).join(''):'No approved testimonies yet.';
-el('testimonyList').innerHTML=html;el('homeTestimonies').innerHTML=html;
+el('testimonyList').innerHTML=html;
+el('homeTestimonies').innerHTML=html;
 }
 
 async function loadPendingTestimonies(){
@@ -555,10 +646,13 @@ const {data:{user}}=await db.auth.getUser();
 if(!user){alert('Please log in again.');return}
 const {error}=await db.from('testimonies').update({status,reviewed_by:user.id,reviewed_at:new Date().toISOString()}).eq('id',id).eq('status','pending');
 if(error){alert('Could not update testimony: '+error.message);return}
-alert('Testimony '+action+'d successfully.');loadPendingTestimonies();loadApprovedTestimonies();
+alert('Testimony '+action+'d successfully.');
+loadPendingTestimonies();
+loadApprovedTestimonies();
 }
 
 /* DONATIONS */
+
 async function loadDonationForm(){
 const {data:{user}}=await db.auth.getUser();
 if(!user){message('donationMessage','Please log in before submitting a donation record.');return}
@@ -580,8 +674,11 @@ message('donationMessage','Enter your name, choose a donation type and enter a v
 message('donationMessage','Submitting donation record...');
 const {error}=await db.from('donations').insert({user_id:user.id,full_name,donation_type,amount,payment_reference,payment_status:'pending'});
 if(error){message('donationMessage','Could not submit: '+error.message);return}
-el('donationAmount').value='';el('donationReference').value='';el('donationType').value='';
-message('donationMessage','Donation record submitted successfully. It is awaiting confirmation.');loadMyDonations();
+el('donationAmount').value='';
+el('donationReference').value='';
+el('donationType').value='';
+message('donationMessage','Donation record submitted successfully. It is awaiting confirmation.');
+loadMyDonations();
 }
 
 async function loadMyDonations(){
@@ -618,10 +715,12 @@ const action=status==='confirmed'?'confirm':'reject';
 if(!confirm('Are you sure you want to '+action+' this donation record?'))return;
 const {error}=await db.from('donations').update({payment_status:status}).eq('id',id);
 if(error){alert('Could not update donation: '+error.message);return}
-alert('Donation record updated.');loadAllDonations();
+alert('Donation record updated.');
+loadAllDonations();
 }
 
 /* NOTIFICATIONS */
+
 async function loadNotifications(){
 const {data:{user}}=await db.auth.getUser();
 if(!user){el('notificationList').textContent='Please log in to view church notifications.';return}
@@ -643,59 +742,118 @@ if(!title||!notificationText){message('sendNotificationMessage','Enter a title a
 message('sendNotificationMessage','Sending notification...');
 const {error}=await db.from('notifications').insert({title,message:notificationText,created_by:user.id});
 if(error){message('sendNotificationMessage','Could not send notification: '+error.message);return}
-el('notificationTitle').value='';el('notificationMessage').value='';
+el('notificationTitle').value='';
+el('notificationMessage').value='';
 message('sendNotificationMessage','Church notification sent successfully!');
 }
 
 /* CHURCH PUBLISHING */
+
 async function canPublish(){
 const {data:{user}}=await db.auth.getUser();
 if(!user){alert('Please log in first.');return false}
 const {data,error}=await db.from('user_roles').select('role').eq('user_id',user.id);
 if(error){alert(error.message);return false}
 if(!data.some(x=>['owner','pastor'].includes(x.role))){alert('You do not have publishing permission.');return false}
-currentUser=user;return true;
+currentUser=user;
+return true;
 }
 
 async function publishAnnouncement(){
 if(!await canPublish())return;
+try{
 const title=el('announcementTitle').value.trim();
 const content=el('announcementContent').value.trim();
 if(!title){alert('Enter a title.');return}
-const {error}=await db.from('announcements').insert({title,content,created_by:currentUser.id});
-if(error){alert(error.message);return}
-el('announcementTitle').value='';el('announcementContent').value='';
-alert('Announcement published.');loadAnnouncements();
+
+alert('If you selected an audio file, it will now upload. Please wait.');
+
+const audio_url=await uploadChurchAudio(
+el('announcementAudio').files[0],
+'announcements',
+currentUser
+);
+
+const {error}=await db.from('announcements').insert({
+title,content,audio_url,created_by:currentUser.id
+});
+if(error)throw error;
+
+el('announcementTitle').value='';
+el('announcementContent').value='';
+el('announcementAudio').value='';
+alert('Announcement published successfully.');
+loadAnnouncements();
+}catch(e){
+alert('Could not publish announcement: '+e.message);
+}
 }
 
 async function publishEvent(){
 if(!await canPublish())return;
+try{
 const title=el('eventTitle').value.trim();
 const description=el('eventDescription').value.trim();
 const event_date=el('eventDate').value||null;
 if(!title){alert('Enter an activity title.');return}
-const {error}=await db.from('events').insert({title,description,event_date,created_by:currentUser.id});
-if(error){alert(error.message);return}
-el('eventTitle').value='';el('eventDescription').value='';el('eventDate').value='';
-alert('Activity published.');loadEvents();
+
+const audio_url=await uploadChurchAudio(
+el('eventAudio').files[0],
+'activities',
+currentUser
+);
+
+const {error}=await db.from('events').insert({
+title,description,event_date,audio_url,created_by:currentUser.id
+});
+if(error)throw error;
+
+el('eventTitle').value='';
+el('eventDescription').value='';
+el('eventDate').value='';
+el('eventAudio').value='';
+alert('Activity published successfully.');
+loadEvents();
+}catch(e){
+alert('Could not publish activity: '+e.message);
+}
 }
 
 async function publishSermon(){
 if(!await canPublish())return;
+try{
 const title=el('sermonTitle').value.trim();
 if(!title){alert('Enter a sermon title.');return}
+
+const audio_url=await uploadChurchAudio(
+el('sermonAudio').files[0],
+'sermons',
+currentUser
+);
+
 const {error}=await db.from('sermons').insert({
-title,preacher:el('sermonPreacher').value.trim(),
+title,
+preacher:el('sermonPreacher').value.trim(),
 video_url:el('sermonVideo').value.trim(),
-description:el('sermonDescription').value.trim()
+description:el('sermonDescription').value.trim(),
+audio_url
 });
-if(error){alert(error.message);return}
-el('sermonTitle').value='';el('sermonPreacher').value='';
-el('sermonVideo').value='';el('sermonDescription').value='';
-alert('Sermon published.');loadSermons();
+if(error)throw error;
+
+el('sermonTitle').value='';
+el('sermonPreacher').value='';
+el('sermonVideo').value='';
+el('sermonDescription').value='';
+el('sermonAudio').value='';
+alert('Sermon published successfully.');
+loadSermons();
+}catch(e){
+alert('Could not publish sermon: '+e.message);
+}
 }
 
 /* OWNER: DEPARTMENT MANAGEMENT */
+
 async function appointLeader(){
 if(currentRole!=='owner'){message('departmentMessage','Only the Owner can appoint department leaders.');return}
 const uid=el('leaderUID').value.trim();
@@ -713,9 +871,14 @@ if(error){message('departmentMessage','Could not update: '+error.message);return
 }else if(!existing?.length){
 const {error}=await db.from('user_roles').insert({user_id:uid,role:'department_leader',department});
 if(error){message('departmentMessage','Could not appoint leader: '+error.message);return}
-}else{message('departmentMessage','This account already has another administrative role. Review it before changing it.');return}
-el('leaderUID').value='';el('leaderDepartment').value='';
-message('departmentMessage','Department leader appointed successfully!');loadDepartmentLeaders();
+}else{
+message('departmentMessage','This account already has another administrative role. Review it before changing it.');
+return;
+}
+el('leaderUID').value='';
+el('leaderDepartment').value='';
+message('departmentMessage','Department leader appointed successfully!');
+loadDepartmentLeaders();
 }
 
 async function loadDepartmentLeaders(){
@@ -734,52 +897,124 @@ if(currentRole!=='owner'){alert('Only the Owner can remove leaders.');return}
 if(!confirm('Remove this department leader?'))return;
 const {error}=await db.from('user_roles').delete().eq('id',id).eq('role','department_leader');
 if(error){alert('Could not remove leader: '+error.message);return}
-alert('Department leader removed.');loadDepartmentLeaders();
+alert('Department leader removed.');
+loadDepartmentLeaders();
 }
 
 /* DEPARTMENT LEADER FEATURES */
+
 async function publishDepartmentAnnouncement(){
-if(currentRole!=='department_leader'||!currentDepartment){message('deptAnnouncementMessage','You are not assigned to a department.');return}
+if(currentRole!=='department_leader'||!currentDepartment){
+message('deptAnnouncementMessage','You are not assigned to a department.');
+return;
+}
+try{
 const title=el('deptAnnouncementTitle').value.trim();
 const content=el('deptAnnouncementContent').value.trim();
 if(!title){message('deptAnnouncementMessage','Enter an announcement title.');return}
-message('deptAnnouncementMessage','Publishing...');
-const {error}=await db.from('department_announcements').insert({department:currentDepartment,title,content,created_by:currentUser.id});
-if(error){message('deptAnnouncementMessage','Could not publish: '+error.message);return}
-el('deptAnnouncementTitle').value='';el('deptAnnouncementContent').value='';
-message('deptAnnouncementMessage','Department announcement published!');loadDepartmentContent();
+
+message('deptAnnouncementMessage','Uploading and publishing...');
+
+const audio_url=await uploadChurchAudio(
+el('deptAnnouncementAudio').files[0],
+'department-announcements',
+currentUser,
+currentDepartment
+);
+
+const {error}=await db.from('department_announcements').insert({
+department:currentDepartment,
+title,content,audio_url,created_by:currentUser.id
+});
+if(error)throw error;
+
+el('deptAnnouncementTitle').value='';
+el('deptAnnouncementContent').value='';
+el('deptAnnouncementAudio').value='';
+message('deptAnnouncementMessage','Department announcement published!');
+loadDepartmentContent();
+}catch(e){
+message('deptAnnouncementMessage','Could not publish: '+e.message);
+}
 }
 
 async function publishDepartmentEvent(){
-if(currentRole!=='department_leader'||!currentDepartment){message('deptEventMessage','You are not assigned to a department.');return}
+if(currentRole!=='department_leader'||!currentDepartment){
+message('deptEventMessage','You are not assigned to a department.');
+return;
+}
+try{
 const title=el('deptEventTitle').value.trim();
 const description=el('deptEventDescription').value.trim();
 const event_date=el('deptEventDate').value||null;
 if(!title){message('deptEventMessage','Enter an activity title.');return}
-message('deptEventMessage','Publishing...');
-const {error}=await db.from('department_events').insert({department:currentDepartment,title,description,event_date,created_by:currentUser.id});
-if(error){message('deptEventMessage','Could not publish: '+error.message);return}
-el('deptEventTitle').value='';el('deptEventDescription').value='';el('deptEventDate').value='';
-message('deptEventMessage','Department activity published!');loadDepartmentContent();
+
+message('deptEventMessage','Uploading and publishing...');
+
+const audio_url=await uploadChurchAudio(
+el('deptEventAudio').files[0],
+'department-activities',
+currentUser,
+currentDepartment
+);
+
+const {error}=await db.from('department_events').insert({
+department:currentDepartment,
+title,description,event_date,audio_url,created_by:currentUser.id
+});
+if(error)throw error;
+
+el('deptEventTitle').value='';
+el('deptEventDescription').value='';
+el('deptEventDate').value='';
+el('deptEventAudio').value='';
+message('deptEventMessage','Department activity published!');
+loadDepartmentContent();
+}catch(e){
+message('deptEventMessage','Could not publish: '+e.message);
+}
 }
 
 async function loadDepartmentContent(){
 if(currentRole!=='department_leader'||!currentDepartment)return;
+
 const {data:announcements,error:aError}=await db.from('department_announcements')
-.select('title,content,created_at').eq('department',currentDepartment).order('created_at',{ascending:false});
-if(aError){el('deptAnnouncementList').textContent='Could not load announcements: '+aError.message}
-else{el('deptAnnouncementList').innerHTML=announcements?.length?
-announcements.map(x=>`<div class="item"><h3>${escapeHTML(x.title)}</h3><p>${escapeHTML(x.content)}</p>
-<span class="small">${escapeHTML(x.created_at)}</span></div>`).join(''):'No department announcements yet.'}
+.select('title,content,created_at,audio_url')
+.eq('department',currentDepartment)
+.order('created_at',{ascending:false});
+
+if(aError){
+el('deptAnnouncementList').textContent='Could not load announcements: '+aError.message;
+}else{
+el('deptAnnouncementList').innerHTML=announcements?.length?
+announcements.map(x=>`<div class="item">
+<h3>${escapeHTML(x.title)}</h3>
+<p>${escapeHTML(x.content)}</p>
+${audioPlayer(x.audio_url)}
+<span class="small">${escapeHTML(x.created_at)}</span>
+</div>`).join(''):'No department announcements yet.';
+}
+
 const {data:events,error:eError}=await db.from('department_events')
-.select('title,description,event_date').eq('department',currentDepartment).order('event_date',{ascending:true});
-if(eError){el('deptEventList').textContent='Could not load activities: '+eError.message}
-else{el('deptEventList').innerHTML=events?.length?
-events.map(x=>`<div class="item"><h3>${escapeHTML(x.title)}</h3><p>${escapeHTML(x.description)}</p>
-<span class="small">${escapeHTML(x.event_date||'Date not set')}</span></div>`).join(''):'No department activities yet.'}
+.select('title,description,event_date,audio_url')
+.eq('department',currentDepartment)
+.order('event_date',{ascending:true});
+
+if(eError){
+el('deptEventList').textContent='Could not load activities: '+eError.message;
+}else{
+el('deptEventList').innerHTML=events?.length?
+events.map(x=>`<div class="item">
+<h3>${escapeHTML(x.title)}</h3>
+<p>${escapeHTML(x.description)}</p>
+${audioPlayer(x.audio_url)}
+<span class="small">${escapeHTML(x.event_date||'Date not set')}</span>
+</div>`).join(''):'No department activities yet.';
+}
 }
 
 /* PRIVATE MEMBER MESSAGING AND REALTIME */
+
 function stopChatRealtime(){
 if(chatRealtimeChannel){
 db.removeChannel(chatRealtimeChannel);
@@ -805,6 +1040,7 @@ if(status==='CHANNEL_ERROR')console.error('Chat Realtime connection error.');
 }
 
 /* VOICE RECORDING HELPERS */
+
 function cleanupVoiceRecording(){
 try{
 if(voiceRecorder&&voiceRecorder.state!=='inactive')voiceRecorder.stop();
