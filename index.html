@@ -1178,43 +1178,104 @@ await loadChatMessages();
 subscribeToChatMessages(roomId);
 }
 
+
 async function loadChatMessages(){
 if(!activeRoomId)return;
+
 const roomId=activeRoomId;
 const {data:{user}}=await db.auth.getUser();
-if(!user){el('chatMessages').textContent='Please log in again.';return}
+
+if(!user){
+el('chatMessages').textContent='Please log in again.';
+return;
+}
+
 el('chatMessages').textContent='Loading messages...';
+
 const {data,error}=await db.from('messages')
 .select('id,sender_id,message,content,created_at')
-.eq('room_id',roomId).order('created_at',{ascending:true});
-if(error){el('chatMessages').textContent='Could not load messages: '+error.message;return}
+.eq('room_id',roomId)
+.order('created_at',{ascending:true});
+
+if(error){
+el('chatMessages').textContent='Could not load messages: '+error.message;
+return;
+}
+
 if(Number(activeRoomId)!==Number(roomId))return;
-if(!data?.length){el('chatMessages').textContent='No messages yet. Send the first message.';return}
+
+if(!data?.length){
+el('chatMessages').textContent='No messages yet. Send the first message.';
+return;
+}
+
+// Load the profile pictures and names of all message senders.
+const senderIds=[...new Set(data.map(x=>x.sender_id))];
+
+const profiles=await Promise.all(
+senderIds.map(async id=>{
+const profile=await getMemberProfile(id);
+return {id,profile};
+})
+);
+
+const profileMap={};
+profiles.forEach(x=>{
+profileMap[x.id]=x.profile;
+});
 
 const rendered=await Promise.all(data.map(async x=>{
+
 const mine=x.sender_id===user.id;
+const senderProfile=profileMap[x.sender_id];
+
+const senderName=mine
+?'You'
+:(senderProfile?.full_name||activeChatPartner||'Church member');
+
+const senderPhoto=senderProfile?.avatar_url||'';
+
 let body='';
+
 if(x.content&&x.content.startsWith('voice:')){
+
 const path=x.content.slice(6);
-const {data:signed,error:signedError}=await db.storage.from('chat-voice').createSignedUrl(path,3600);
-body=signed?.signedUrl?
-`<div><strong>🎙️ Voice message</strong><audio controls preload="none" src="${escapeHTML(signed.signedUrl)}"></audio></div>`:
-'<p>🎙️ Voice message (audio could not be loaded).</p>';
+
+const {data:signed}=await db.storage
+.from('chat-voice')
+.createSignedUrl(path,3600);
+
+body=signed?.signedUrl
+?`<div><strong>🎙️ Voice message</strong>
+<audio controls preload="none" src="${escapeHTML(signed.signedUrl)}"></audio></div>`
+:'<p>🎙️ Voice message (audio could not be loaded).</p>';
+
 }else{
+
 body='<div>'+escapeHTML(x.message)+'</div>';
+
 }
-const senderName=mine?'You':activeChatPartner;
-const senderPhoto=mine?currentUserAvatar:activeChatPartnerAvatar;
+
 return `<div class="chat-message ${mine?'chat-mine':'chat-other'}">
+
 ${avatarHTML(senderPhoto,senderName,'chat-avatar')}
-<div class="chat-content">${body}
-<div class="chat-time">${escapeHTML(senderName)} · ${escapeHTML(new Date(x.created_at).toLocaleString())}</div>
-</div></div>`;
+
+<div class="chat-content">
+${body}
+<div class="chat-time">
+${escapeHTML(senderName)} ·
+${escapeHTML(new Date(x.created_at).toLocaleString())}
+</div>
+</div>
+</div>`;
+
 }));
 
 if(Number(activeRoomId)!==Number(roomId))return;
+
 el('chatMessages').innerHTML=rendered.join('');
 }
+
 
 async function sendChatMessage(){
 const {data:{user}}=await db.auth.getUser();
