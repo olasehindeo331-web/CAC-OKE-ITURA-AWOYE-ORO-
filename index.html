@@ -1461,6 +1461,8 @@ let activeChurchGroupId = null;
 let activeChurchGroupName = '';
 let activeChurchGroupOwnerId = null;
 
+
+
 async function loadChurchGroups(){
   const {data:{user}} = await db.auth.getUser();
 
@@ -1487,18 +1489,30 @@ async function loadChurchGroups(){
     return;
   }
 
-  if(!members || members.length === 0){
+  const memberGroupIds = (members || [])
+    .map(m => m.group_id);
+
+  const {data:ledGroups,error:leaderError} = await db
+    .from('church_groups')
+    .select('id,group_name,created_at,leader_id')
+    .eq('leader_id',user.id);
+
+  if(leaderError){
     el('churchGroupsList').textContent =
-      'You have not joined any groups yet.';
+      'Could not load assigned groups: ' + leaderError.message;
     return;
   }
 
-  const groupIds = [...new Set(members.map(m => m.group_id))];
-
   const {data:groups,error:groupError} = await db
     .from('church_groups')
-    .select('id,group_name,created_at')
-    .in('id',groupIds)
+    .select('id,group_name,created_at,leader_id')
+    .in(
+      'id',
+      [...new Set([
+        ...memberGroupIds,
+        ...(ledGroups || []).map(g => g.id)
+      ])]
+    )
     .order('created_at',{ascending:false});
 
   if(groupError){
@@ -1509,7 +1523,7 @@ async function loadChurchGroups(){
 
   if(!groups || groups.length === 0){
     el('churchGroupsList').textContent =
-      'No groups found.';
+      'You have not joined or been assigned to any groups yet.';
     return;
   }
 
@@ -1517,6 +1531,9 @@ async function loadChurchGroups(){
     <button class="chat-list-button"
       onclick="openChurchGroup('${group.id}')">
       ${escapeHTML(group.group_name)}
+      ${group.leader_id === user.id
+        ? ' — Group Leader'
+        : ''}
     </button>
   `).join('');
 }
