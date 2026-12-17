@@ -877,20 +877,54 @@ await loadEvents();
 
 
 
+
 async function loadSermons(){
 const {data,error}=await db.from('sermons')
-.select('title,preacher,video_url,description,audio_url,created_at')
+.select('id,title,preacher,video_url,description,audio_url,created_at')
 .order('created_at',{ascending:false});
 
-if(error){el('sermonList').textContent='Could not load sermons.';return}
+if(error){
+el('sermonList').textContent='Could not load sermons: '+error.message;
+return;
+}
+
+const canManage=['owner','church_admin'].includes(currentRole);
 
 el('sermonList').innerHTML=data?.length?data.map(x=>`
-<div class="item"><h3>${escapeHTML(x.title)}</h3>
+<div class="item">
+<h3>${escapeHTML(x.title)}</h3>
 <p>Preacher: ${escapeHTML(x.preacher)}</p>
 <p>${escapeHTML(x.description)}</p>
 ${audioPlayer(x.audio_url)}${safeVideoLink(x.video_url)}
 <span class="small">Published: ${escapeHTML(formatDateTime(x.created_at))}</span>
+
+${canManage?`
+<br>
+<button onclick="deleteSermon('${x.id}')"
+style="background:#dc2626;color:white;margin-top:8px;">
+DELETE SERMON
+</button>
+`:''}
 </div>`).join(''):'No sermons yet.';
+}
+
+
+async function deleteSermon(id){
+if(!['owner','church_admin'].includes(currentRole))return;
+
+if(!confirm('Are you sure you want to delete this sermon?'))return;
+
+const {error}=await db.from('sermons')
+.delete()
+.eq('id',id);
+
+if(error){
+alert('Could not delete sermon: '+error.message);
+return;
+}
+
+alert('Sermon deleted successfully.');
+await loadSermons();
 }
 
 
