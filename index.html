@@ -837,6 +837,28 @@ data.map(x=>`
 </div>`).join(''):'No prayer requests yet.';
 }
 
+async function loadActivityLogs(){
+const {data,error}=await db.from('activity_logs')
+.select('actor_name,action,details,created_at')
+.order('created_at',{ascending:false})
+.limit(100);
+
+if(error){
+el('activityLogList').textContent='Could not load activity logs: '+error.message;
+return;
+}
+
+el('activityLogList').innerHTML=data?.length?
+data.map(x=>`
+<div class="item">
+<strong>${escapeHTML(x.actor_name||'Church member')}</strong>
+<p>${escapeHTML(x.action)}</p>
+<p>${escapeHTML(x.details||'')}</p>
+<span class="small">${escapeHTML(formatDateTime(x.created_at))}</span>
+</div>`).join(''):'No activity records yet.';
+}
+
+
 /* TESTIMONIES */
 
 async function submitTestimony(){
