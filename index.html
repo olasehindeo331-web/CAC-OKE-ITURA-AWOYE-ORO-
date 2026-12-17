@@ -943,6 +943,35 @@ DELETE
 `;
 }
 
+async function deleteSelectedActivityCategory(){
+if(!['owner','church_admin'].includes(currentRole))return;
+
+const selected=el('activityLogFilter').value;
+
+if(selected==='All Activities')return;
+
+if(!confirm('Are you sure you want to delete all records in this category?'))return;
+
+const {data,error}=await db.from('activity_logs')
+.delete()
+.eq('action',selected)
+.select('id');
+
+if(error){
+alert('Could not delete category: '+error.message);
+return;
+}
+
+if(!data||data.length===0){
+alert('No records were deleted in this category.');
+return;
+}
+
+alert(data.length+' records deleted successfully.');
+
+await loadActivityLogs();
+}
+
 
 
 
