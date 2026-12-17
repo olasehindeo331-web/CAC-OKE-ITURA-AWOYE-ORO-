@@ -757,19 +757,61 @@ function formatDateTime(value){
 /* PUBLIC CONTENT LOADERS */
 
 
+
 async function loadAnnouncements(){
 const {data,error}=await db.from('announcements')
-.select('title,content,created_at,audio_url')
+.select('id,title,content,created_at,audio_url')
 .order('created_at',{ascending:false});
 
-const html=error?'Could not load announcements.':data?.length?
-data.map(x=>`<div class="item"><h3>${escapeHTML(x.title)}</h3>
-<p>${escapeHTML(x.content)}</p>${audioPlayer(x.audio_url)}
-<span class="small">${escapeHTML(formatDateTime(x.created_at))}</span></div>`).join(''):'No announcements yet.';
+if(error){
+el('announcementList').textContent='Could not load announcements: '+error.message;
+el('homeAnnouncements').textContent='Could not load announcements.';
+return;
+}
+
+const canManage=['owner','church_admin'].includes(currentRole);
+
+const html=data?.length?
+data.map(x=>`
+<div class="item">
+<h3>${escapeHTML(x.title)}</h3>
+<p>${escapeHTML(x.content)}</p>
+${audioPlayer(x.audio_url)}
+<span class="small">${escapeHTML(formatDateTime(x.created_at))}</span>
+
+${canManage?`
+<br>
+<button onclick="deleteAnnouncement('${x.id}')"
+style="background:#dc2626;color:white;margin-top:8px;">
+DELETE ANNOUNCEMENT
+</button>
+`:''}
+</div>
+`).join('')
+:'No announcements yet.';
 
 el('announcementList').innerHTML=html;
 el('homeAnnouncements').innerHTML=html;
 }
+
+async function deleteAnnouncement(id){
+if(!['owner','church_admin'].includes(currentRole))return;
+
+if(!confirm('Are you sure you want to delete this announcement?'))return;
+
+const {error}=await db.from('announcements')
+.delete()
+.eq('id',id);
+
+if(error){
+alert('Could not delete announcement: '+error.message);
+return;
+}
+
+alert('Announcement deleted successfully.');
+await loadAnnouncements();
+}
+
 
 
 
