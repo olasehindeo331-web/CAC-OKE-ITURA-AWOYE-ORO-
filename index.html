@@ -813,6 +813,14 @@ const request=el('prayerText').value.trim();
 if(!request){message('prayerMessage','Please write your prayer request.');return}
 const {error}=await db.from('prayer_requests').insert({user_id:user.id,request,is_private:el('privatePrayer').checked});
 if(error){message('prayerMessage',error.message);return}
+
+await db.from('activity_logs').insert({
+user_id:user.id,
+actor_name:user.email,
+action:'Submitted prayer request',
+details:el('privatePrayer').checked?'Private prayer request':'Prayer request'
+});
+
 el('prayerText').value='';
 message('prayerMessage','Your prayer request has been submitted.');
 }
