@@ -922,7 +922,7 @@ el('myDonationList').innerHTML=data.map(x=>`<div class="item"><strong>${escapeHT
 <p>Amount: ₦${Number(x.amount).toLocaleString('en-NG')}</p>
 <p>Reference: ${escapeHTML(x.payment_reference||'Not provided')}</p>
 <p>Status: <strong>${escapeHTML((x.payment_status||'').toUpperCase())}</strong></p>
-<span class="small">${escapeHTML(formatDateTime(x.created_at)}</span></div>`).join('');
+<span class="small">${escapeHTML(formatDateTime(x.created_at))}</span></div>`).join('');
 }
 
 async function loadAllDonations(){
