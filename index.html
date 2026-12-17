@@ -1086,6 +1086,14 @@ video_url:el('sermonVideo').value.trim(),
 description:el('sermonDescription').value.trim(),audio_url
 });
 if(error)throw error;
+
+await db.from('activity_logs').insert({
+user_id:currentUser.id,
+actor_name:currentUser.email,
+action:'Published sermon',
+details:title
+});
+
 el('sermonTitle').value='';el('sermonPreacher').value='';el('sermonVideo').value='';
 el('sermonDescription').value='';el('sermonAudio').value='';
 alert('Sermon published successfully.');loadSermons();
