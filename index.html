@@ -945,7 +945,34 @@ await loadActivityLogs();
 }
 
 async function clearAllActivityLogs(){
-if(!['owner','church_admin'].includes(currentRole))return;
+if(!['owner','church_admin'].includes(currentRole)){
+alert('Your website role is: '+currentRole);
+return;
+}
+
+const {data:sessionData,error:sessionError}=await db.auth.getSession();
+
+if(sessionError||!sessionData.session){
+alert('No active login session. Please log in again.');
+return;
+}
+
+const {data:profile,error:profileError}=await db
+.from('profiles')
+.select('id,role')
+.eq('id',sessionData.session.user.id)
+.single();
+
+if(profileError){
+alert('Profile check failed: '+profileError.message);
+return;
+}
+
+alert(
+'User ID: '+sessionData.session.user.id+
+'\nProfile role: '+profile.role+
+'\nWebsite role: '+currentRole
+);
 
 if(!confirm('Are you sure you want to delete ALL activity records? This cannot be undone.'))return;
 
