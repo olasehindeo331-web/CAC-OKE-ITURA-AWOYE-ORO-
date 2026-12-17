@@ -519,6 +519,14 @@ const password=el('loginPassword').value;
 message('loginMessage','Signing in...');
 const {data,error}=await db.auth.signInWithPassword({email,password});
 if(error){message('loginMessage',error.message);return}
+
+await db.from('activity_logs').insert({
+user_id:data.user.id,
+actor_name:data.user.email,
+action:'Member login',
+details:'Signed in successfully'
+});
+
 currentUser=data.user;
 showPage('dashboard');
 }
