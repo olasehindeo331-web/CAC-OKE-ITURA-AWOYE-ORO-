@@ -882,6 +882,40 @@ ${canManage?`<br><button onclick="deleteActivityLog(${x.id})" style="background:
 }
 
 
+async function deleteActivityLog(id){
+if(!['owner','church_admin'].includes(currentRole))return;
+
+if(!confirm('Are you sure you want to delete this activity?'))return;
+
+const {error}=await db.from('activity_logs')
+.delete().eq('id',id);
+
+if(error){
+alert('Could not delete activity: '+error.message);
+return;
+}
+
+alert('Activity deleted successfully.');
+loadActivityLogs();
+}
+
+async function clearAllActivityLogs(){
+if(!['owner','church_admin'].includes(currentRole))return;
+
+if(!confirm('Are you sure you want to delete ALL activity records? This cannot be undone.'))return;
+
+const {error}=await db.from('activity_logs')
+.delete().neq('id',0);
+
+if(error){
+alert('Could not clear activity logs: '+error.message);
+return;
+}
+
+alert('All activity records have been deleted.');
+loadActivityLogs();
+}
+
 
 /* TESTIMONIES */
 
