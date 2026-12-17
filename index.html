@@ -880,6 +880,14 @@ const {data:profile}=await db.from('profiles').select('full_name').eq('id',user.
 const full_name=profile?.full_name||user.user_metadata?.full_name||'Church Member';
 const {error}=await db.from('testimonies').insert({user_id:user.id,full_name,testimony,status:'pending'});
 if(error){message('testimonyMessage','Could not submit: '+error.message);return}
+
+await db.from('activity_logs').insert({
+user_id:user.id,
+actor_name:full_name,
+action:'Submitted testimony',
+details:'Testimony submitted for review'
+});
+
 el('testimonyText').value='';
 message('testimonyMessage','Thank you! Your testimony has been submitted for review.');
 }
