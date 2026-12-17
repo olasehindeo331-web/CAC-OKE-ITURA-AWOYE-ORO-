@@ -1037,6 +1037,14 @@ if(!title||!notificationText){message('sendNotificationMessage','Enter a title a
 message('sendNotificationMessage','Sending notification...');
 const {error}=await db.from('notifications').insert({title,message:notificationText,created_by:user.id});
 if(error){message('sendNotificationMessage','Could not send notification: '+error.message);return}
+
+await db.from('activity_logs').insert({
+user_id:user.id,
+actor_name:user.email,
+action:'Sent church notification',
+details:title
+});
+
 el('notificationTitle').value='';el('notificationMessage').value='';
 message('sendNotificationMessage','Church notification sent successfully!');
 }
