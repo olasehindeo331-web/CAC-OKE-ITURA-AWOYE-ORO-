@@ -713,6 +713,22 @@ return `<audio controls preload="none" src="${escapeHTML(parsed.href)}"></audio>
 }catch(e){return ''}
 }
 
+function formatDateTime(value){
+  if(!value)return 'Date not set';
+
+  const date=new Date(value);
+
+  if(Number.isNaN(date.getTime()))return 'Date not available';
+
+  return date.toLocaleString('en-NG',{
+    day:'2-digit',
+    month:'short',
+    year:'numeric',
+    hour:'2-digit',
+    minute:'2-digit',
+    hour12:true
+  });
+}
 /* PUBLIC CONTENT LOADERS */
 
 async function loadAnnouncements(){
