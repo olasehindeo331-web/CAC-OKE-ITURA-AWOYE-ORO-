@@ -1912,6 +1912,15 @@ async function sendChurchGroupMessage(){
     return;
   }
 
+const profile=await getMemberProfile(user.id);
+
+await db.from('activity_logs').insert({
+user_id:user.id,
+actor_name:profile?.full_name||user.email,
+action:'Sent group message',
+details:'Sent a message in a church group'
+});
+
   input.value = '';
   await loadChurchGroupMessages();
 }
