@@ -854,6 +854,7 @@ data.map(x=>`
 }
 
 
+
 async function loadActivityLogs(){
 const {data,error}=await db.from('activity_logs')
 .select('id,actor_name,action,details,created_at')
@@ -867,19 +868,56 @@ return;
 
 const canManage=['owner','church_admin'].includes(currentRole);
 
-el('activityLogList').innerHTML=data?.length?
-`
+const filters=[
+'All Activities',
+'Member registration',
+'Member login',
+'Published announcement',
+'Published church activity',
+'Published sermon',
+'Submitted prayer request',
+'Submitted testimony',
+'Submitted donation',
+'Sent church notification',
+'Sent group message'
+];
+
+window.activityLogData=data||[];
+
+el('activityLogList').innerHTML=`
+<label>Filter Activities</label>
+<select id="activityLogFilter" onchange="filterActivityLogs()">
+${filters.map(f=>`<option value="${escapeHTML(f)}">${escapeHTML(f)}</option>`).join('')}
+</select>
+
 ${canManage?'<button class="primary" onclick="clearAllActivityLogs()">CLEAR ALL ACTIVITIES</button>':''}
-${data.map(x=>`
+
+<div id="filteredActivityList"></div>
+`;
+
+filterActivityLogs();
+}
+
+function filterActivityLogs(){
+const selected=el('activityLogFilter').value;
+const canManage=['owner','church_admin'].includes(currentRole);
+
+const data=selected==='All Activities'
+?window.activityLogData
+:window.activityLogData.filter(x=>x.action===selected);
+
+el('filteredActivityList').innerHTML=data.length?
+data.map(x=>`
 <div class="item">
 <strong>${escapeHTML(x.actor_name||'Church member')}</strong>
 <p>${escapeHTML(x.action)}</p>
 <p>${escapeHTML(x.details||'')}</p>
 <span class="small">${escapeHTML(formatDateTime(x.created_at))}</span>
 ${canManage?`<br><button onclick="deleteActivityLog(${x.id})" style="background:#dc2626;color:white;margin-top:8px;">DELETE</button>`:''}
-</div>`).join('')}
-`:'No activity records yet.';
+</div>`).join('')
+:'No activities found for this filter.';
 }
+
 
 
 async function deleteActivityLog(id){
