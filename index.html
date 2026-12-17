@@ -866,7 +866,7 @@ if(error){el('pendingTestimonyList').textContent='Could not load: '+error.messag
 if(!data?.length){el('pendingTestimonyList').textContent='No pending testimonies.';return}
 el('pendingTestimonyList').innerHTML=data.map(x=>`
 <div class="item"><strong>${escapeHTML(x.full_name)}</strong><p>${escapeHTML(x.testimony)}</p>
-<span class="small">Submitted: ${escapeHTML(formatDateTime(x.created_at)}</span><br><br>
+<span class="small">Submitted: ${escapeHTML(formatDateTime(x.created_at))}</span><br><br>
 <button class="success" onclick="reviewTestimony(${Number(x.id)},'approved')">APPROVE</button>
 <button class="danger" onclick="reviewTestimony(${Number(x.id)},'rejected')">REJECT</button></div>`).join('');
 }
