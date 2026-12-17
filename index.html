@@ -747,17 +747,21 @@ el('homeAnnouncements').innerHTML=html;
 }
 
 
+
 async function loadEvents(){
 const {data,error}=await db.from('events')
 .select('title,description,event_date,audio_url')
 .order('event_date',{ascending:true});
+
 const html=error?'Could not load activities.':data?.length?
-data.map(x=>`<div class="item"><h3>${escapeHTML(formatDateTime(x.title)}</h3>
+data.map(x=>`<div class="item"><h3>${escapeHTML(x.title)}</h3>
 <p>${escapeHTML(x.description)}</p>${audioPlayer(x.audio_url)}
-<span class="small">${escapeHTML(formatDateTime(x.event_date||'Date not set')}</span></div>`).join(''):'No activities yet.';
+<span class="small">${escapeHTML(formatDateTime(x.event_date))}</span></div>`).join(''):'No activities yet.';
+
 el('activityList').innerHTML=html;
 el('homeActivities').innerHTML=html;
 }
+
 
 async function loadSermons(){
 const {data,error}=await db.from('sermons')
