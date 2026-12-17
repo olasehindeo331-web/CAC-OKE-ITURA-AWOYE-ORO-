@@ -2306,7 +2306,9 @@ async function loadChurchGroupMessages(){
     const senderName = profile?.full_name || 'Church Member';
     const mine = user && message.sender_id === user.id;
     const isOwner = user && user.id === activeChurchGroupOwnerId;
-    const canDelete = mine || isOwner;
+   
+const canManage=['owner','church_admin'].includes(currentRole);
+const canDelete = mine || isOwner || canManage;
 
     return `
       <div class="chat-message ${mine ? 'chat-mine' : 'chat-other'}">
