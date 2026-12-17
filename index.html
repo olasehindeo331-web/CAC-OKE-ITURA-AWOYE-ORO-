@@ -820,19 +820,59 @@ await loadAnnouncements();
 
 
 
-
 async function loadEvents(){
 const {data,error}=await db.from('events')
-.select('title,description,event_date,audio_url')
+.select('id,title,description,event_date,audio_url')
 .order('event_date',{ascending:true});
 
-const html=error?'Could not load activities.':data?.length?
-data.map(x=>`<div class="item"><h3>${escapeHTML(x.title)}</h3>
-<p>${escapeHTML(x.description)}</p>${audioPlayer(x.audio_url)}
-<span class="small">${escapeHTML(formatDateTime(x.event_date))}</span></div>`).join(''):'No activities yet.';
+if(error){
+el('activityList').textContent='Could not load activities: '+error.message;
+el('homeActivities').textContent='Could not load activities.';
+return;
+}
+
+const canManage=['owner','church_admin'].includes(currentRole);
+
+const html=data?.length?
+data.map(x=>`
+<div class="item">
+<h3>${escapeHTML(x.title)}</h3>
+<p>${escapeHTML(x.description)}</p>
+${audioPlayer(x.audio_url)}
+<span class="small">${escapeHTML(formatDateTime(x.event_date))}</span>
+
+${canManage?`
+<br>
+<button onclick="deleteChurchActivity('${x.id}')"
+style="background:#dc2626;color:white;margin-top:8px;">
+DELETE CHURCH ACTIVITY
+</button>
+`:''}
+</div>
+`).join('')
+:'No activities yet.';
 
 el('activityList').innerHTML=html;
 el('homeActivities').innerHTML=html;
+}
+
+
+async function deleteChurchActivity(id){
+if(!['owner','church_admin'].includes(currentRole))return;
+
+if(!confirm('Are you sure you want to delete this church activity?'))return;
+
+const {error}=await db.from('events')
+.delete()
+.eq('id',id);
+
+if(error){
+alert('Could not delete church activity: '+error.message);
+return;
+}
+
+alert('Church activity deleted successfully.');
+await loadEvents();
 }
 
 
