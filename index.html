@@ -853,9 +853,10 @@ data.map(x=>`
 </div>`).join(''):'No prayer requests yet.';
 }
 
+
 async function loadActivityLogs(){
 const {data,error}=await db.from('activity_logs')
-.select('actor_name,action,details,created_at')
+.select('id,actor_name,action,details,created_at')
 .order('created_at',{ascending:false})
 .limit(100);
 
@@ -864,15 +865,22 @@ el('activityLogList').textContent='Could not load activity logs: '+error.message
 return;
 }
 
+const canManage=['owner','church_admin'].includes(currentRole);
+
 el('activityLogList').innerHTML=data?.length?
-data.map(x=>`
+`
+${canManage?'<button class="primary" onclick="clearAllActivityLogs()">CLEAR ALL ACTIVITIES</button>':''}
+${data.map(x=>`
 <div class="item">
 <strong>${escapeHTML(x.actor_name||'Church member')}</strong>
 <p>${escapeHTML(x.action)}</p>
 <p>${escapeHTML(x.details||'')}</p>
 <span class="small">${escapeHTML(formatDateTime(x.created_at))}</span>
-</div>`).join(''):'No activity records yet.';
+${canManage?`<br><button onclick="deleteActivityLog(${x.id})" style="background:#dc2626;color:white;margin-top:8px;">DELETE</button>`:''}
+</div>`).join('')}
+`:'No activity records yet.';
 }
+
 
 
 /* TESTIMONIES */
