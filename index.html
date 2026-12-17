@@ -1356,19 +1356,40 @@ el('myDonationList').innerHTML=data.map(x=>`<div class="item"><strong>${escapeHT
 <span class="small">${escapeHTML(formatDateTime(x.created_at))}</span></div>`).join('');
 }
 
+
 async function loadAllDonations(){
 if(!['owner','pastor'].includes(currentRole))return;
-const {data,error}=await db.from('donations').select('id,user_id,full_name,donation_type,amount,payment_reference,payment_status,created_at').order('created_at',{ascending:false});
-if(error){el('allDonationList').textContent='Could not load donations: '+error.message;return}
-if(!data?.length){el('allDonationList').textContent='No donation records yet.';return}
-el('allDonationList').innerHTML=data.map(x=>`<div class="item"><strong>${escapeHTML(x.full_name)}</strong>
-<p>Type: ${escapeHTML(x.donation_type)}</p><p>Amount: ₦${Number(x.amount).toLocaleString('en-NG')}</p>
+
+const {data,error}=await db.from('donations')
+.select('id,user_id,full_name,donation_type,amount,payment_reference,payment_status,created_at')
+.order('created_at',{ascending:false});
+
+if(error){
+el('allDonationList').textContent='Could not load donations: '+error.message;
+return;
+}
+
+if(!data?.length){
+el('allDonationList').textContent='No donation records yet.';
+return;
+}
+
+el('allDonationList').innerHTML=data.map(x=>`
+<div class="item">
+<strong>${escapeHTML(x.full_name)}</strong>
+<p>Type: ${escapeHTML(x.donation_type)}</p>
+<p>Amount: ₦${Number(x.amount).toLocaleString('en-NG')}</p>
 <p>Reference: ${escapeHTML(x.payment_reference||'Not provided')}</p>
 <p>Status: <strong>${escapeHTML((x.payment_status||'').toUpperCase())}</strong></p>
 <span class="small">${escapeHTML(x.created_at)}</span><br><br>
+
 <button class="success" onclick="updateDonation(${Number(x.id)},'confirmed')">CONFIRM</button>
-<button class="danger" onclick="updateDonation(${Number(x.id)},'rejected')">REJECT</button></div>`).join('');
+<button class="danger" onclick="updateDonation(${Number(x.id)},'rejected')">REJECT</button>
+<br><br>
+<button class="danger" onclick="deleteDonation(${Number(x.id)})">DELETE DONATION</button>
+</div>`).join('');
 }
+
 
 async function updateDonation(id,status){
 if(!['owner','pastor'].includes(currentRole)){alert('Only the Owner or Pastor can update donation records.');return}
