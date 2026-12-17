@@ -1351,15 +1351,66 @@ loadAllDonations();
 
 /* NOTIFICATIONS */
 
+
 async function loadNotifications(){
 const {data:{user}}=await db.auth.getUser();
-if(!user){el('notificationList').textContent='Please log in to view church notifications.';return}
+
+if(!user){
+el('notificationList').textContent='Please log in to view church notifications.';
+return;
+}
+
 el('notificationList').textContent='Loading notifications...';
-const {data,error}=await db.from('notifications').select('title,message,created_at').order('created_at',{ascending:false});
-if(error){el('notificationList').textContent='Could not load notifications: '+error.message;return}
-if(!data?.length){el('notificationList').textContent='No church notifications yet.';return}
-el('notificationList').innerHTML=data.map(x=>`<div class="item"><h3>${escapeHTML(x.title)}</h3>
-<p>${escapeHTML(x.message)}</p><span class="small">Sent: ${escapeHTML(new Date(x.created_at).toLocaleString())}</span></div>`).join('');
+
+const {data,error}=await db.from('notifications')
+.select('id,title,message,created_at')
+.order('created_at',{ascending:false});
+
+if(error){
+el('notificationList').textContent='Could not load notifications: '+error.message;
+return;
+}
+
+if(!data?.length){
+el('notificationList').textContent='No church notifications yet.';
+return;
+}
+
+const canManage=['owner','church_admin'].includes(currentRole);
+
+el('notificationList').innerHTML=data.map(x=>`
+<div class="item">
+<h3>${escapeHTML(x.title)}</h3>
+<p>${escapeHTML(x.message)}</p>
+<span class="small">Sent: ${escapeHTML(new Date(x.created_at).toLocaleString())}</span>
+
+${canManage?`
+<br>
+<button onclick="deleteChurchNotification('${x.id}')"
+style="background:#dc2626;color:white;margin-top:8px;">
+DELETE NOTIFICATION
+</button>
+`:''}
+</div>`).join('');
+}
+
+
+async function deleteChurchNotification(id){
+if(!['owner','church_admin'].includes(currentRole))return;
+
+if(!confirm('Are you sure you want to delete this notification?'))return;
+
+const {error}=await db.from('notifications')
+.delete()
+.eq('id',id);
+
+if(error){
+alert('Could not delete notification: '+error.message);
+return;
+}
+
+alert('Notification deleted successfully.');
+await loadNotifications();
 }
 
 async function sendNotification(){
