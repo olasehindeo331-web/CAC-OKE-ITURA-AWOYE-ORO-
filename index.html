@@ -925,16 +925,23 @@ if(!['owner','church_admin'].includes(currentRole))return;
 
 if(!confirm('Are you sure you want to delete this activity?'))return;
 
-const {error}=await db.from('activity_logs')
-.delete().eq('id',id);
+const {data,error}=await db.from('activity_logs')
+.delete()
+.eq('id',id)
+.select('id');
 
 if(error){
 alert('Could not delete activity: '+error.message);
 return;
 }
 
+if(!data||data.length===0){
+alert('No activity was deleted. Check your account permissions.');
+return;
+}
+
 alert('Activity deleted successfully.');
-loadActivityLogs();
+await loadActivityLogs();
 }
 
 async function clearAllActivityLogs(){
@@ -942,18 +949,24 @@ if(!['owner','church_admin'].includes(currentRole))return;
 
 if(!confirm('Are you sure you want to delete ALL activity records? This cannot be undone.'))return;
 
-const {error}=await db.from('activity_logs')
-.delete().neq('id',0);
+const {data,error}=await db.from('activity_logs')
+.delete()
+.neq('id',0)
+.select('id');
 
 if(error){
 alert('Could not clear activity logs: '+error.message);
 return;
 }
 
-alert('All activity records have been deleted.');
-loadActivityLogs();
+if(!data||data.length===0){
+alert('No records were deleted. Check your account permissions.');
+return;
 }
 
+alert(data.length+' activity records deleted successfully.');
+await loadActivityLogs();
+}
 
 /* TESTIMONIES */
 
