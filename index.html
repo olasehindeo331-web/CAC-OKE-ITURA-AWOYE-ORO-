@@ -731,17 +731,21 @@ function formatDateTime(value){
 }
 /* PUBLIC CONTENT LOADERS */
 
+
 async function loadAnnouncements(){
 const {data,error}=await db.from('announcements')
 .select('title,content,created_at,audio_url')
 .order('created_at',{ascending:false});
+
 const html=error?'Could not load announcements.':data?.length?
 data.map(x=>`<div class="item"><h3>${escapeHTML(x.title)}</h3>
 <p>${escapeHTML(x.content)}</p>${audioPlayer(x.audio_url)}
-<span class="small">${escapeHTML(x.created_at)}</span></div>`).join(''):'No announcements yet.';
+<span class="small">${escapeHTML(formatDateTime(x.created_at))}</span></div>`).join(''):'No announcements yet.';
+
 el('announcementList').innerHTML=html;
 el('homeAnnouncements').innerHTML=html;
 }
+
 
 async function loadEvents(){
 const {data,error}=await db.from('events')
