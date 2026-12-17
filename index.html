@@ -811,6 +811,26 @@ el('prayerText').value='';
 message('prayerMessage','Your prayer request has been submitted.');
 }
 
+async function loadPrayerRequests(){
+const {data,error}=await db.from('prayer_requests')
+.select('request,is_private,created_at')
+.order('created_at',{ascending:false});
+
+if(error){
+el('prayerRequestList').textContent='Could not load prayer requests: '+error.message;
+return;
+}
+
+el('prayerRequestList').innerHTML=data?.length?
+data.map(x=>`
+<div class="item">
+<h3>Prayer Request</h3>
+<p>${escapeHTML(x.request)}</p>
+<p class="small">${x.is_private?'Private request':'Not marked private'}</p>
+<span class="small">Submitted: ${escapeHTML(formatDateTime(x.created_at))}</span>
+</div>`).join(''):'No prayer requests yet.';
+}
+
 /* TESTIMONIES */
 
 async function submitTestimony(){
