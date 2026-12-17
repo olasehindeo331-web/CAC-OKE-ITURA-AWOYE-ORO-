@@ -804,7 +804,13 @@ const {error}=await db.from('announcements')
 .eq('id',id);
 
 if(error){
-alert('Could not delete announcement: '+error.message);
+alert(
+'Delete failed:'+
+'\nMessage: '+error.message+
+'\nCode: '+error.code+
+'\nDetails: '+error.details+
+'\nHint: '+error.hint
+);
 return;
 }
 
