@@ -1229,8 +1229,10 @@ message('testimonyMessage','Thank you! Your testimony has been submitted for rev
 
 
 async function loadApprovedTestimonies(){
-const {data,error}=await db.from('testimonies').select('full_name,testimony,created_at')
-.eq('status','approved').order('created_at',{ascending:false});
+const {data,error}=await db.from('testimonies')
+.select('id,full_name,testimony,created_at')
+.eq('status','approved')
+.order('created_at',{ascending:false});
 
 if(error){
 el('testimonyList').textContent='Could not load testimonies.';
@@ -1238,17 +1240,46 @@ el('homeTestimonies').textContent='Could not load testimonies.';
 return;
 }
 
+const canManage=['owner','church_admin'].includes(currentRole);
+
 const html=data?.length?data.map(x=>`
 <div class="item">
 <strong>${escapeHTML(x.full_name)}</strong>
 <p>${escapeHTML(x.testimony)}</p>
 <span class="small">${escapeHTML(formatDateTime(x.created_at))}</span>
+
+${canManage?`
+<br>
+<button onclick="deleteTestimony('${x.id}')"
+style="background:#dc2626;color:white;margin-top:8px;">
+DELETE TESTIMONY
+</button>
+`:''}
 </div>`).join(''):'No approved testimonies yet.';
 
 el('testimonyList').innerHTML=html;
 el('homeTestimonies').innerHTML=html;
 }
 
+
+
+async function deleteTestimony(id){
+if(!['owner','church_admin'].includes(currentRole))return;
+
+if(!confirm('Are you sure you want to delete this testimony?'))return;
+
+const {error}=await db.from('testimonies')
+.delete()
+.eq('id',id);
+
+if(error){
+alert('Could not delete testimony: '+error.message);
+return;
+}
+
+alert('Testimony deleted successfully.');
+await loadApprovedTestimonies();
+}
 
 async function loadPendingTestimonies(){
 if(!['owner','pastor'].includes(currentRole))return;
