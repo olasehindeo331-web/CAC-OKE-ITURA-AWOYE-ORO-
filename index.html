@@ -516,19 +516,47 @@ if(!user){
 currentRole='member';currentDepartment='';
 message('userInfo','Please log in to access your dashboard.');return;
 }
+
 const {data:roles,error}=await db.from('user_roles')
 .select('role,department').eq('user_id',user.id).order('id',{ascending:true});
-if(error){message('userInfo','Logged in. Could not load your role: '+error.message);return}
-currentRole=roles?.some(x=>x.role==='owner')?'owner':
-roles?.some(x=>x.role==='pastor')?'pastor':
-roles?.some(x=>x.role==='department_leader')?'department_leader':'member';
-currentDepartment=roles?.find(x=>x.role==='department_leader')?.department||'';
-message('userInfo','Email: '+user.email+' | Role: '+currentRole+(currentDepartment?' | Department: '+currentDepartment:''));
-if(['owner','pastor'].includes(currentRole)){
-el('adminTools').classList.remove('hidden');
-loadPendingTestimonies();loadAllDonations();
+
+if(error){
+message('userInfo','Logged in. Could not load your role: '+error.message);
+return;
 }
-if(currentRole==='owner'){el('ownerTools').classList.remove('hidden');loadDepartmentLeaders()}
+
+const {data:profile, error:profileError}=await db.from('profiles')
+.select('role').eq('id',user.id).maybeSingle();
+
+if(profileError){
+message('userInfo','Could not check profile role: '+profileError.message);
+return;
+}
+
+const profileRole=profile?.role||'member';
+
+currentRole=
+roles?.some(x=>x.role==='owner')||profileRole==='church_owner'?'owner':
+profileRole==='church_admin'?'church_admin':
+roles?.some(x=>x.role==='pastor')?'pastor':
+roles?.some(x=>x.role==='department_leader')?'department_leader':
+'member';
+
+currentDepartment=roles?.find(x=>x.role==='department_leader')?.department||'';
+
+message('userInfo','Email: '+user.email+' | Role: '+currentRole+(currentDepartment?' | Department: '+currentDepartment:''));
+
+if(['owner','church_admin','pastor'].includes(currentRole)){
+el('adminTools').classList.remove('hidden');
+loadPendingTestimonies();
+loadAllDonations();
+}
+
+if(['owner','church_admin'].includes(currentRole)){
+el('ownerTools').classList.remove('hidden');
+loadDepartmentLeaders();
+}
+
 if(currentRole==='department_leader'){
 el('departmentTools').classList.remove('hidden');
 message('departmentWelcome','Welcome! You manage the '+currentDepartment+' department.');
