@@ -855,6 +855,7 @@ data.map(x=>`
 
 
 
+
 async function loadActivityLogs(){
 const {data,error}=await db.from('activity_logs')
 .select('id,actor_name,action,details,created_at')
@@ -869,28 +870,35 @@ return;
 const canManage=['owner','church_admin'].includes(currentRole);
 
 const filters=[
-'All Activities',
-'Member registration',
-'Member login',
-'Published announcement',
-'Published church activity',
-'Published sermon',
-'Submitted prayer request',
-'Submitted testimony',
-'Submitted donation',
-'Sent church notification',
-'Sent group message'
+{label:'All Activities',value:'All Activities'},
+{label:'Church Prayers',value:'Submitted prayer request'},
+{label:'Church Activities',value:'Published church activity'},
+{label:'Sermons',value:'Published sermon'},
+{label:'Notifications',value:'Sent church notification'},
+{label:'Announcements',value:'Published announcement'},
+{label:'Member Registration',value:'Member registration'},
+{label:'Member Login',value:'Member login'},
+{label:'Testimonies',value:'Submitted testimony'},
+{label:'Donations',value:'Submitted donation'},
+{label:'Group Messages',value:'Sent group message'}
 ];
 
 window.activityLogData=data||[];
 
 el('activityLogList').innerHTML=`
 <label>Filter Activities</label>
+
 <select id="activityLogFilter" onchange="filterActivityLogs()">
-${filters.map(f=>`<option value="${escapeHTML(f)}">${escapeHTML(f)}</option>`).join('')}
+${filters.map(f=>`
+<option value="${escapeHTML(f.value)}">${escapeHTML(f.label)}</option>
+`).join('')}
 </select>
 
-${canManage?'<button class="primary" onclick="clearAllActivityLogs()">CLEAR ALL ACTIVITIES</button>':''}
+${canManage?`
+<button class="primary" onclick="clearAllActivityLogs()">
+CLEAR ALL ACTIVITIES
+</button>
+`:''}
 
 <div id="filteredActivityList"></div>
 `;
@@ -906,17 +914,35 @@ const data=selected==='All Activities'
 ?window.activityLogData
 :window.activityLogData.filter(x=>x.action===selected);
 
-el('filteredActivityList').innerHTML=data.length?
+el('filteredActivityList').innerHTML=`
+${canManage && selected!=='All Activities' && data.length?`
+<button class="primary"
+onclick="deleteSelectedActivityCategory()"
+style="background:#dc2626;color:white;margin:10px 0;">
+DELETE SELECTED CATEGORY
+</button>
+`:''}
+
+${data.length?
 data.map(x=>`
 <div class="item">
 <strong>${escapeHTML(x.actor_name||'Church member')}</strong>
 <p>${escapeHTML(x.action)}</p>
 <p>${escapeHTML(x.details||'')}</p>
 <span class="small">${escapeHTML(formatDateTime(x.created_at))}</span>
-${canManage?`<br><button onclick="deleteActivityLog(${x.id})" style="background:#dc2626;color:white;margin-top:8px;">DELETE</button>`:''}
-</div>`).join('')
-:'No activities found for this filter.';
+${canManage?`
+<br>
+<button onclick="deleteActivityLog(${x.id})"
+style="background:#dc2626;color:white;margin-top:8px;">
+DELETE
+</button>
+`:''}
+</div>
+`).join('')
+:'No activities found for this filter.'}
+`;
 }
+
 
 
 
