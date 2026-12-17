@@ -763,16 +763,23 @@ el('homeActivities').innerHTML=html;
 }
 
 
+
 async function loadSermons(){
 const {data,error}=await db.from('sermons')
-.select('title,preacher,video_url,description,audio_url')
+.select('title,preacher,video_url,description,audio_url,created_at')
 .order('created_at',{ascending:false});
+
 if(error){el('sermonList').textContent='Could not load sermons.';return}
+
 el('sermonList').innerHTML=data?.length?data.map(x=>`
 <div class="item"><h3>${escapeHTML(x.title)}</h3>
-<p>Preacher: ${escapeHTML(x.preacher)}</p><p>${escapeHTML(x.description)}</p>
-${audioPlayer(x.audio_url)}${safeVideoLink(x.video_url)}</div>`).join(''):'No sermons yet.';
+<p>Preacher: ${escapeHTML(x.preacher)}</p>
+<p>${escapeHTML(x.description)}</p>
+${audioPlayer(x.audio_url)}${safeVideoLink(x.video_url)}
+<span class="small">Published: ${escapeHTML(formatDateTime(x.created_at))}</span>
+</div>`).join(''):'No sermons yet.';
 }
+
 
 function safeVideoLink(url){
 try{
