@@ -1279,126 +1279,183 @@ subscribeToChatMessages(roomId);
 }
 
 
+
+async function deletePrivateMessage(messageId){
+  if(!messageId || !activeRoomId)return;
+
+  if(!confirm('Delete this message only?'))return;
+
+  const {data:{user}} = await db.auth.getUser();
+
+  if(!user){
+    alert('Please log in again.');
+    return;
+  }
+
+  const {error} = await db
+    .from('messages')
+    .delete()
+    .eq('id',messageId)
+    .eq('room_id',activeRoomId)
+    .eq('sender_id',user.id);
+
+  if(error){
+    alert('Could not delete message: ' + error.message);
+    return;
+  }
+
+  await loadChatMessages();
+  await loadPrivateChats();
+}
+
 async function loadChatMessages(){
-if(!activeRoomId)return;
+  if(!activeRoomId)return;
 
-const roomId=activeRoomId;
-const {data:{user}}=await db.auth.getUser();
+  const roomId=activeRoomId;
+  const {data:{user}}=await db.auth.getUser();
 
-if(!user){
-el('chatMessages').textContent='Please log in again.';
-return;
+  if(!user){
+    el('chatMessages').textContent='Please log in again.';
+    return;
+  }
+
+  el('chatMessages').textContent='Loading messages...';
+
+  const {data,error}=await db.from('messages')
+    .select('id,sender_id,message,content,created_at')
+    .eq('room_id',roomId)
+    .order('created_at',{ascending:true});
+
+  if(error){
+    el('chatMessages').textContent='Could not load messages: '+error.message;
+    return;
+  }
+
+  if(Number(activeRoomId)!==Number(roomId))return;
+
+  if(!data?.length){
+    el('chatMessages').textContent='No messages yet. Send the first message.';
+    return;
+  }
+
+  const senderIds=[...new Set(data.map(x=>x.sender_id))];
+
+  const profiles=await Promise.all(
+    senderIds.map(async id=>{
+      const profile=await getMemberProfile(id);
+      return {id,profile};
+    })
+  );
+
+  const profileMap={};
+  profiles.forEach(x=>{
+    profileMap[x.id]=x.profile;
+  });
+
+  const rendered=await Promise.all(data.map(async x=>{
+
+    const mine=x.sender_id===user.id;
+    const senderProfile=profileMap[x.sender_id];
+
+    const senderName=mine
+      ?'You'
+      :(senderProfile?.full_name||activeChatPartner||'Church member');
+
+    const senderPhoto=senderProfile?.avatar_url||'';
+
+    let body='';
+
+    if(x.content&&x.content.startsWith('voice:')){
+
+      const path=x.content.slice(6);
+
+      const {data:signed}=await db.storage
+        .from('chat-voice')
+        .createSignedUrl(path,3600);
+
+      body=signed?.signedUrl
+        ?`<div><strong>🎙️ Voice message</strong>
+        <audio controls preload="none" src="${escapeHTML(signed.signedUrl)}"></audio></div>`
+        :'<p>🎙️ Voice message (audio could not be loaded).</p>';
+
+    }else{
+      body='<div>'+escapeHTML(x.message||'')+'</div>';
+    }
+
+    return `<div class="chat-message ${mine?'chat-mine':'chat-other'}">
+
+      ${avatarHTML(senderPhoto,senderName,'chat-avatar')}
+
+      <div class="chat-content">
+        ${body}
+
+        <div class="chat-time">
+          ${escapeHTML(senderName)} ·
+          ${escapeHTML(new Date(x.created_at).toLocaleString())}
+        </div>
+
+        ${mine ? `
+          <button onclick="deletePrivateMessage('${x.id}')"
+            style="background:#dc2626;color:white;border:0;padding:6px 10px;border-radius:5px;margin-top:6px;">
+            Delete
+          </button>
+        ` : ''}
+
+      </div>
+    </div>`;
+
+  }));
+
+  if(Number(activeRoomId)!==Number(roomId))return;
+
+  el('chatMessages').innerHTML=rendered.join('');
 }
-
-el('chatMessages').textContent='Loading messages...';
-
-const {data,error}=await db.from('messages')
-.select('id,sender_id,message,content,created_at')
-.eq('room_id',roomId)
-.order('created_at',{ascending:true});
-
-if(error){
-el('chatMessages').textContent='Could not load messages: '+error.message;
-return;
-}
-
-if(Number(activeRoomId)!==Number(roomId))return;
-
-if(!data?.length){
-el('chatMessages').textContent='No messages yet. Send the first message.';
-return;
-}
-
-// Load the profile pictures and names of all message senders.
-const senderIds=[...new Set(data.map(x=>x.sender_id))];
-
-const profiles=await Promise.all(
-senderIds.map(async id=>{
-const profile=await getMemberProfile(id);
-return {id,profile};
-})
-);
-
-const profileMap={};
-profiles.forEach(x=>{
-profileMap[x.id]=x.profile;
-});
-
-const rendered=await Promise.all(data.map(async x=>{
-
-const mine=x.sender_id===user.id;
-const senderProfile=profileMap[x.sender_id];
-
-const senderName=mine
-?'You'
-:(senderProfile?.full_name||activeChatPartner||'Church member');
-
-const senderPhoto=senderProfile?.avatar_url||'';
-
-let body='';
-
-if(x.content&&x.content.startsWith('voice:')){
-
-const path=x.content.slice(6);
-
-const {data:signed}=await db.storage
-.from('chat-voice')
-.createSignedUrl(path,3600);
-
-body=signed?.signedUrl
-?`<div><strong>🎙️ Voice message</strong>
-<audio controls preload="none" src="${escapeHTML(signed.signedUrl)}"></audio></div>`
-:'<p>🎙️ Voice message (audio could not be loaded).</p>';
-
-}else{
-
-body='<div>'+escapeHTML(x.message)+'</div>';
-
-}
-
-return `<div class="chat-message ${mine?'chat-mine':'chat-other'}">
-
-${avatarHTML(senderPhoto,senderName,'chat-avatar')}
-
-<div class="chat-content">
-${body}
-<div class="chat-time">
-${escapeHTML(senderName)} ·
-${escapeHTML(new Date(x.created_at).toLocaleString())}
-</div>
-</div>
-</div>`;
-
-}));
-
-if(Number(activeRoomId)!==Number(roomId))return;
-
-el('chatMessages').innerHTML=rendered.join('');
-}
-
 
 async function sendChatMessage(){
-const {data:{user}}=await db.auth.getUser();
-if(!user){message('chatSendMessage','Please log in again.');return}
-if(!activeRoomId){message('chatSendMessage','Open a conversation first.');return}
-const text=el('chatMessageInput').value.trim();
-if(!text){message('chatSendMessage','Write a message first.');return}
-if(text.length>4000){message('chatSendMessage','Please keep messages under 4,000 characters.');return}
-message('chatSendMessage','Sending...');
-const {error}=await db.from('messages').insert({room_id:activeRoomId,sender_id:user.id,message:text});
-if(error){message('chatSendMessage','Could not send message: '+error.message);return}
-el('chatMessageInput').value='';
-message('chatSendMessage','Message sent.');
-await loadChatMessages();await loadPrivateChats();
+  const {data:{user}}=await db.auth.getUser();
+
+  if(!user){
+    message('chatSendMessage','Please log in again.');
+    return;
+  }
+
+  if(!activeRoomId){
+    message('chatSendMessage','Open a conversation first.');
+    return;
+  }
+
+  const text=el('chatMessageInput').value.trim();
+
+  if(!text){
+    message('chatSendMessage','Write a message first.');
+    return;
+  }
+
+  if(text.length>4000){
+    message('chatSendMessage','Please keep messages under 4,000 characters.');
+    return;
+  }
+
+  message('chatSendMessage','Sending...');
+
+  const {error}=await db.from('messages').insert({
+    room_id:activeRoomId,
+    sender_id:user.id,
+    message:text
+  });
+
+  if(error){
+    message('chatSendMessage','Could not send message: '+error.message);
+    return;
+  }
+
+  el('chatMessageInput').value='';
+  message('chatSendMessage','Message sent.');
+
+  await loadChatMessages();
+  await loadPrivateChats();
 }
 
-function backToChats(){
-stopChatRealtime();cleanupVoiceRecording();
-activeRoomId=null;activeChatPartner='';activeChatPartnerId=null;activeChatPartnerAvatar='';
-el('activeChatArea').classList.add('hidden');
-el('chatConversationListArea').classList.remove('hidden');
-loadPrivateChats();
-}
 
 let activeChurchGroupId = null;
 let activeChurchGroupName = '';
