@@ -496,6 +496,39 @@ if(error)return null;
 return data;
 }
 
+async function loadMemberDirectory(){
+const list=el('memberDirectoryList');
+
+list.textContent='Loading church members...';
+
+const {data,error}=await db.from('profiles')
+.select('id,full_name,avatar_url')
+.order('full_name',{ascending:true});
+
+if(error){
+list.textContent='Could not load members: '+error.message;
+return;
+}
+
+if(!data?.length){
+list.textContent='No registered members found.';
+return;
+}
+
+list.innerHTML=data.map(member=>`
+<div class="item" style="display:flex;align-items:center;gap:15px;">
+<img src="${escapeHTML(member.avatar_url||'https://placehold.co/80x80?text=Member')}"
+alt="Member photo"
+style="width:65px;height:65px;border-radius:50%;object-fit:cover;">
+
+<div>
+<strong>${escapeHTML(member.full_name||'Church Member')}</strong>
+<p class="small">Church Member</p>
+</div>
+</div>
+`).join('');
+}
+
 async function getMemberAvatar(userId){
 const profile=await getMemberProfile(userId);
 return profile?.avatar_url||'';
