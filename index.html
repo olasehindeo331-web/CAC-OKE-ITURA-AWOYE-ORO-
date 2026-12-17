@@ -853,7 +853,7 @@ const {data,error}=await db.from('testimonies').select('full_name,testimony,crea
 .eq('status','approved').order('created_at',{ascending:false});
 if(error){el('testimonyList').textContent='Could not load testimonies.';el('homeTestimonies').textContent='Could not load testimonies.';return}
 const html=data?.length?data.map(x=>`<div class="item"><strong>${escapeHTML(x.full_name)}</strong>
-<p>${escapeHTML(x.testimony)}</p><span class="small">${escapeHTML(formatDateTime(x.created_at)}</span></div>`).join(''):'No approved testimonies yet.';
+<p>${escapeHTML(x.testimony)}</p><span class="small">${escapeHTML(formatDateTime(x.created_at))}</span></div>).join(''):'No approved testimonies yet.';
 el('testimonyList').innerHTML=html;
 el('homeTestimonies').innerHTML=html;
 }
