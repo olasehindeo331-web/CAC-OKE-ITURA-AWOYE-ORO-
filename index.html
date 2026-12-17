@@ -963,6 +963,14 @@ message('donationMessage','Enter your name, choose a donation type and enter a v
 message('donationMessage','Submitting donation record...');
 const {error}=await db.from('donations').insert({user_id:user.id,full_name,donation_type,amount,payment_reference,payment_status:'pending'});
 if(error){message('donationMessage','Could not submit: '+error.message);return}
+
+await db.from('activity_logs').insert({
+user_id:user.id,
+actor_name:full_name,
+action:'Submitted donation',
+details:donation_type+' donation submitted for confirmation'
+});
+
 el('donationAmount').value='';el('donationReference').value='';el('donationType').value='';
 message('donationMessage','Donation record submitted successfully. It is awaiting confirmation.');
 loadMyDonations();
