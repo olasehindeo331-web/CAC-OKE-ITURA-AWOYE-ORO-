@@ -1038,6 +1038,14 @@ if(!title){alert('Enter a title.');return}
 const audio_url=await uploadChurchAudio(el('announcementAudio').files[0],'announcements',currentUser);
 const {error}=await db.from('announcements').insert({title,content,audio_url,created_by:currentUser.id});
 if(error)throw error;
+
+await db.from('activity_logs').insert({
+user_id:currentUser.id,
+actor_name:currentUser.email,
+action:'Published announcement',
+details:title
+});
+
 el('announcementTitle').value='';el('announcementContent').value='';el('announcementAudio').value='';
 alert('Announcement published successfully.');loadAnnouncements();
 }catch(e){alert('Could not publish announcement: '+e.message)}
