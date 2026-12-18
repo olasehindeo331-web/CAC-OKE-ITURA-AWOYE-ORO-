@@ -2922,7 +2922,33 @@ alert('Gmail copied successfully!');
 alert('Could not copy Gmail. Please copy it manually.');
 }
 }
+let deferredInstallPrompt;
 
+window.addEventListener('beforeinstallprompt', event => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+
+  const button = document.getElementById('installAppButton');
+  if(button) button.classList.remove('hidden');
+});
+
+async function installChurchApp(){
+  if(deferredInstallPrompt){
+    deferredInstallPrompt.prompt();
+    await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    return;
+  }
+
+  alert('To install, open Chrome menu (⋮) and select Install app or Add to Home screen.');
+}
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js')
+      .catch(error => console.error('Service worker registration failed:', error));
+  });
+}
 </script>
 </body>
 </html>
