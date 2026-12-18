@@ -2582,6 +2582,211 @@ currentUserAvatar='';
 });
 
 showPage('home');
+
+window.departmentChatLeaderDepartment = '';
+
+async function loadDepartmentChatSetup(){
+const {data:{user}} = await db.auth.getUser();
+
+const status = el('departmentChatStatus');
+const select = el('departmentChatSelect');
+
+if(!user){
+status.textContent = 'Please log in to use Department Chat.';
+select.innerHTML = '<option value="">Please log in</option>';
+return;
+}
+
+status.textContent = 'Loading your departments...';
+
+const {data:memberships,error:membershipError} = await db
+.from('department_memberships')
+.select('department')
+.eq('user_id',user.id);
+
+if(membershipError){
+status.textContent = 'Could not load departments: '+membershipError.message;
+return;
+}
+
+const {data:roles,error:roleError} = await db
+.from('user_roles')
+.select('role,department')
+.eq('user_id',user.id);
+
+if(roleError){
+status.textContent = 'Could not check your department role: '+roleError.message;
+return;
+}
+
+const leader = roles?.find(x=>x.role==='department_leader');
+window.departmentChatLeaderDepartment = leader?.department || '';
+
+const departments = [
+...new Set([
+...(memberships||[]).map(x=>x.department),
+...(leader?.department?[leader.department]:[])
+])
+];
+
+if(!departments.length){
+select.innerHTML = '<option value="">No department assigned</option>';
+status.textContent = 'You have not been added to a department yet.';
+el('departmentChatMessages').textContent = '';
+return;
+}
+
+const previous = select.value;
+
+select.innerHTML = departments.map(d=>
+'<option value="'+escapeHTML(d)+'">'+escapeHTML(d)+'</option>'
+).join('');
+
+if(departments.includes(previous)){
+select.value = previous;
+}
+
+await loadDepartmentMessages();
+}
+
+
+async function loadDepartmentMessages(){
+const {data:{user}} = await db.auth.getUser();
+
+const department = el('departmentChatSelect').value;
+const box = el('departmentChatMessages');
+const status = el('departmentChatStatus');
+
+if(!user || !department){
+box.textContent = 'Select a department to view messages.';
+return;
+}
+
+status.textContent = 'Loading messages...';
+
+const {data:messages,error} = await db
+.from('department_messages')
+.select('id,department,sender_id,message,created_at')
+.eq('department',department)
+.order('created_at',{ascending:true})
+.limit(100);
+
+if(error){
+status.textContent = 'Could not load messages: '+error.message;
+return;
+}
+
+if(!messages?.length){
+box.textContent = 'No messages yet. Start the conversation!';
+status.textContent = '';
+return;
+}
+
+const senderIds = [...new Set(messages.map(x=>x.sender_id))];
+
+const {data:profiles} = await db
+.from('profiles')
+.select('id,full_name')
+.in('id',senderIds);
+
+const names = {};
+(profiles||[]).forEach(p=>{
+names[p.id] = p.full_name || 'Church Member';
+});
+
+box.innerHTML = messages.map(x=>{
+const mine = x.sender_id===user.id;
+const leaderCanDelete =
+window.departmentChatLeaderDepartment===x.department;
+
+const canDelete = mine || leaderCanDelete;
+
+return `
+<div style="padding:10px;margin-bottom:10px;border-bottom:1px solid #ddd;">
+<strong>${escapeHTML(names[x.sender_id] || 'Church Member')}</strong>
+<p style="white-space:pre-wrap;overflow-wrap:anywhere;">${escapeHTML(x.message)}</p>
+<small>${escapeHTML(new Date(x.created_at).toLocaleString())}</small>
+${canDelete ? `
+<br>
+<button class="danger" onclick="deleteDepartmentMessage('${String(x.id)}')">
+DELETE MESSAGE
+</button>
+` : ''}
+</div>
+`;
+}).join('');
+
+box.scrollTop = box.scrollHeight;
+status.textContent = 'Messages loaded.';
+}
+
+
+async function sendDepartmentMessage(){
+const {data:{user}} = await db.auth.getUser();
+
+const department = el('departmentChatSelect').value;
+const input = el('departmentChatInput');
+const message = input.value.trim();
+const status = el('departmentChatStatus');
+
+if(!user){
+status.textContent = 'Please log in first.';
+return;
+}
+
+if(!department){
+status.textContent = 'Select a department first.';
+return;
+}
+
+if(!message){
+status.textContent = 'Write a message first.';
+return;
+}
+
+if(message.length>2000){
+status.textContent = 'Your message is too long. Maximum is 2000 characters.';
+return;
+}
+
+status.textContent = 'Sending message...';
+
+const {error} = await db
+.from('department_messages')
+.insert({
+department:department,
+sender_id:user.id,
+message:message
+});
+
+if(error){
+status.textContent = 'Message not sent: '+error.message;
+return;
+}
+
+input.value = '';
+await loadDepartmentMessages();
+}
+
+
+async function deleteDepartmentMessage(id){
+if(!confirm('Delete this department message?'))return;
+
+const {error} = await db
+.from('department_messages')
+.delete()
+.eq('id',id);
+
+if(error){
+el('departmentChatStatus').textContent =
+'Could not delete message: '+error.message;
+return;
+}
+
+el('departmentChatStatus').textContent = 'Message deleted.';
+await loadDepartmentMessages();
+}
+
 </script>
 </body>
 </html>
