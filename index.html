@@ -1831,7 +1831,7 @@ announcements.map(x=>`
 ${audioPlayer(x.audio_url)}
 <span class="small">${escapeHTML(x.created_at)}</span>
 <br>
-<button class="danger" onclick="deleteDepartmentContent('department_announcements','${x.id}')">DELETE ANNOUNCEMENT</button>
+<button class="danger" onclick="alert('Delete button is working')">DELETE ANNOUNCEMENT</button>
 </div>
 `).join(''):'No department announcements yet.';
 }
