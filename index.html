@@ -652,6 +652,33 @@ message('departmentWelcome','Welcome! You manage the '+currentDepartment+' depar
 loadDepartmentContent();
 }
 }
+async function addDepartmentMember(){
+if(currentRole!=='department_leader'){
+message('deptMemberMessage','Only Department Leaders can add members.');
+return;
+}
+
+const uid=el('deptMemberUID').value.trim();
+
+if(!uid){
+message('deptMemberMessage','Enter the member User UID.');
+return;
+}
+
+message('deptMemberMessage','Adding member...');
+
+const {data,error}=await db.rpc('add_department_member',{
+target_user_id:uid
+});
+
+if(error){
+message('deptMemberMessage','Could not add member: '+error.message);
+return;
+}
+
+el('deptMemberUID').value='';
+message('deptMemberMessage',data);
+}
 
 /* MEMBER PROFILE AND PHOTO UPLOAD */
 
