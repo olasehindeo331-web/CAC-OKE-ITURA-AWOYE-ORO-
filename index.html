@@ -737,27 +737,35 @@ message('deptMemberMessage',data);
 
 async function loadProfile(){
 const {data:{user},error:authError}=await db.auth.getUser();
+
 if(authError||!user){
 message('profileStatus','Please log in to view your profile.');
 el('profileName').value='';
 el('profileEmail').value='';
+el('shareGmail').checked=false;
 return;
 }
+
 currentUser=user;
 message('profileStatus','Your member information');
 el('profileEmail').value=user.email||'';
 
 const {data,error}=await db.from('profiles')
-.select('full_name,preferred_language,avatar_url')
+.select('full_name,preferred_language,avatar_url,public_email')
 .eq('id',user.id).maybeSingle();
 
-if(error){message('profileMessage','Could not load profile: '+error.message);return}
+if(error){
+message('profileMessage','Could not load profile: '+error.message);
+return;
+}
 
 el('profileName').value=data?.full_name||user.user_metadata?.full_name||'';
 el('profileLanguage').value=data?.preferred_language||'en';
+el('shareGmail').checked=!!data?.public_email;
 
 currentUserAvatar=data?.avatar_url||'';
 el('profilePhotoPreview').src=safePhotoUrl(currentUserAvatar)||'https://placehold.co/150x150?text=Member';
+
 message('photoMessage',currentUserAvatar?'Your profile picture is loaded.':'You have not uploaded a profile picture yet.');
 }
 
