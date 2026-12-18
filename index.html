@@ -825,26 +825,47 @@ message('photoMessage','Your profile picture has been uploaded successfully!');
 
 async function saveProfile(){
 const {data:{user}}=await db.auth.getUser();
-if(!user){message('profileMessage','Please log in first.');return}
+
+if(!user){
+message('profileMessage','Please log in first.');
+return;
+}
+
 const full_name=el('profileName').value.trim();
 const preferred_language=el('profileLanguage').value;
-if(!full_name){message('profileMessage','Please enter your full name.');return}
+const public_email=el('shareGmail').checked?(user.email||null):null;
+
+if(!full_name){
+message('profileMessage','Please enter your full name.');
+return;
+}
+
 message('profileMessage','Saving profile...');
 
 const {data:existing}=await db.from('profiles')
 .select('id').eq('id',user.id).maybeSingle();
 
 let result;
+
 if(existing){
-result=await db.from('profiles').update({full_name,preferred_language}).eq('id',user.id);
+result=await db.from('profiles')
+.update({full_name,preferred_language,public_email})
+.eq('id',user.id);
 }else{
 result=await db.from('profiles').insert({
-id:user.id,full_name,preferred_language,
+id:user.id,
+full_name,
+preferred_language,
+public_email,
 avatar_url:currentUserAvatar||null
 });
 }
 
-if(result.error){message('profileMessage','Could not save: '+result.error.message);return}
+if(result.error){
+message('profileMessage','Could not save: '+result.error.message);
+return;
+}
+
 message('profileMessage','Profile saved successfully!');
 }
 
