@@ -1,8 +1,23 @@
-async function copyMemberGmail(email){
-try{
-await navigator.clipboard.writeText(email);
-alert('Gmail copied successfully!');
-}catch(error){
-alert('Could not copy Gmail. Please copy it manually.');
-}
+{
+  "name": "C.A.C Oke Itura Awoye",
+  "short_name": "CAC Oke Itura",
+  "description": "C.A.C Oke Itura Awoye Church App",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0756a5",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
 }
