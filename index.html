@@ -2911,6 +2911,15 @@ alert('Content deleted successfully.');
 await loadDepartmentContent();
 }
 
+async function copyMemberGmail(email){
+try{
+await navigator.clipboard.writeText(email);
+alert('Gmail copied successfully!');
+}catch(error){
+alert('Could not copy Gmail. Please copy it manually.');
+}
+}
+
 </script>
 </body>
 </html>
