@@ -586,8 +586,10 @@ return profile?.avatar_url||'';
 }
 
 
+
 function showPage(page){
 pages.forEach(p=>el(p).classList.add('hidden'));
+el('departmentChat').classList.add('hidden');
 el(page).classList.remove('hidden');
 
 if(page==='dashboard')loadAccount();
@@ -603,6 +605,7 @@ if(page==='groups')loadChurchGroups();
 if(page==='members')loadMemberDirectory();
 if(page==='departmentChat')loadDepartmentChatSetup();
 }
+
 
 
 async function registerMember(){
