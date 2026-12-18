@@ -2836,6 +2836,29 @@ return;
 el('departmentChatStatus').textContent = 'Message deleted.';
 await loadDepartmentMessages();
 }
+async function deleteDepartmentContent(table,id){
+
+if(currentRole!=='department_leader'||!currentDepartment){
+alert('Only the Department Leader can delete this content.');
+return;
+}
+
+if(!confirm('Are you sure you want to delete this content?'))return;
+
+const {error}=await db
+.from(table)
+.delete()
+.eq('id',id)
+.eq('department',currentDepartment);
+
+if(error){
+alert('Delete failed: '+error.message);
+return;
+}
+
+alert('Content deleted successfully.');
+await loadDepartmentContent();
+}
 
 </script>
 </body>
