@@ -655,24 +655,24 @@ el('departmentTools').classList.remove('hidden');
 message('departmentWelcome','Welcome! You manage the '+currentDepartment+' department.');
 loadDepartmentContent();
 }
-}
+
 async function addDepartmentMember(){
 if(currentRole!=='department_leader'){
 message('deptMemberMessage','Only Department Leaders can add members.');
 return;
 }
 
-const uid=el('deptMemberUID').value.trim();
+const email=el('deptMemberEmail').value.trim();
 
-if(!uid){
-message('deptMemberMessage','Enter the member User UID.');
+if(!email){
+message('deptMemberMessage','Enter the member Gmail address.');
 return;
 }
 
 message('deptMemberMessage','Adding member...');
 
-const {data,error}=await db.rpc('add_department_member',{
-target_user_id:uid
+const {data,error}=await db.rpc('add_department_member_by_email',{
+target_email:email
 });
 
 if(error){
@@ -680,7 +680,7 @@ message('deptMemberMessage','Could not add member: '+error.message);
 return;
 }
 
-el('deptMemberUID').value='';
+el('deptMemberEmail').value='';
 message('deptMemberMessage',data);
 }
 
