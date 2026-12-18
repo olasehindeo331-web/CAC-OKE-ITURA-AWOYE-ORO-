@@ -557,10 +557,17 @@ return data;
 async function loadMemberDirectory(){
 const list=el('memberDirectoryList');
 
+const {data:{user}}=await db.auth.getUser();
+
+if(!user){
+list.textContent='Please log in to view church members.';
+return;
+}
+
 list.textContent='Loading church members...';
 
 const {data,error}=await db.from('profiles')
-.select('id,full_name,avatar_url')
+.select('id,full_name,avatar_url,public_email')
 .order('full_name',{ascending:true});
 
 if(error){
@@ -582,6 +589,16 @@ style="width:65px;height:65px;border-radius:50%;object-fit:cover;">
 <div>
 <strong>${escapeHTML(member.full_name||'Church Member')}</strong>
 <p class="small">Church Member</p>
+
+${member.public_email?`
+<p>${escapeHTML(member.public_email)}</p>
+<button class="secondary"
+onclick="copyMemberGmail(this.dataset.email)"
+data-email="${escapeHTML(member.public_email)}">
+COPY GMAIL
+</button>
+`:'<p class="small">Gmail not shared</p>'}
+
 </div>
 </div>
 `).join('');
