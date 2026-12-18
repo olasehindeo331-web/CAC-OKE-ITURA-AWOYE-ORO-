@@ -1810,21 +1810,55 @@ message('deptEventMessage','Department activity published!');loadDepartmentConte
 }catch(e){message('deptEventMessage','Could not publish: '+e.message)}
 }
 
+
 async function loadDepartmentContent(){
 if(currentRole!=='department_leader'||!currentDepartment)return;
-const {data:announcements,error:aError}=await db.from('department_announcements')
-.select('title,content,created_at,audio_url').eq('department',currentDepartment).order('created_at',{ascending:false});
-if(aError){el('deptAnnouncementList').textContent='Could not load announcements: '+aError.message}
-else{el('deptAnnouncementList').innerHTML=announcements?.length?announcements.map(x=>`
-<div class="item"><h3>${escapeHTML(x.title)}</h3><p>${escapeHTML(x.content)}</p>
-${audioPlayer(x.audio_url)}<span class="small">${escapeHTML(x.created_at)}</span></div>`).join(''):'No department announcements yet.'}
-const {data:events,error:eError}=await db.from('department_events')
-.select('title,description,event_date,audio_url').eq('department',currentDepartment).order('event_date',{ascending:true});
-if(eError){el('deptEventList').textContent='Could not load activities: '+eError.message}
-else{el('deptEventList').innerHTML=events?.length?events.map(x=>`
-<div class="item"><h3>${escapeHTML(x.title)}</h3><p>${escapeHTML(x.description)}</p>
-${audioPlayer(x.audio_url)}<span class="small">${escapeHTML(x.event_date||'Date not set')}</span></div>`).join(''):'No department activities yet.'}
+
+const {data:announcements,error:aError}=await db
+.from('department_announcements')
+.select('id,title,content,created_at,audio_url')
+.eq('department',currentDepartment)
+.order('created_at',{ascending:false});
+
+if(aError){
+el('deptAnnouncementList').textContent='Could not load announcements: '+aError.message;
+}else{
+el('deptAnnouncementList').innerHTML=announcements?.length?
+announcements.map(x=>`
+<div class="item">
+<h3>${escapeHTML(x.title)}</h3>
+<p>${escapeHTML(x.content)}</p>
+${audioPlayer(x.audio_url)}
+<span class="small">${escapeHTML(x.created_at)}</span>
+<br>
+<button class="danger" onclick="deleteDepartmentContent('department_announcements','${x.id}')">DELETE ANNOUNCEMENT</button>
+</div>
+`).join(''):'No department announcements yet.';
 }
+
+const {data:events,error:eError}=await db
+.from('department_events')
+.select('id,title,description,event_date,audio_url')
+.eq('department',currentDepartment)
+.order('event_date',{ascending:true});
+
+if(eError){
+el('deptEventList').textContent='Could not load activities: '+eError.message;
+}else{
+el('deptEventList').innerHTML=events?.length?
+events.map(x=>`
+<div class="item">
+<h3>${escapeHTML(x.title)}</h3>
+<p>${escapeHTML(x.description)}</p>
+${audioPlayer(x.audio_url)}
+<span class="small">${escapeHTML(x.event_date||'Date not set')}</span>
+<br>
+<button class="danger" onclick="deleteDepartmentContent('department_events','${x.id}')">DELETE ACTIVITY</button>
+</div>
+`).join(''):'No department activities yet.';
+}
+}
+
 
 /* PRIVATE MEMBER MESSAGING AND REALTIME */
 
