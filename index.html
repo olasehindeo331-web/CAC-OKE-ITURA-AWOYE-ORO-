@@ -2651,7 +2651,6 @@ select.value = previous;
 await loadDepartmentMessages();
 }
 
-
 async function loadDepartmentMessages(){
 const {data:{user}} = await db.auth.getUser();
 
@@ -2688,12 +2687,15 @@ const senderIds = [...new Set(messages.map(x=>x.sender_id))];
 
 const {data:profiles} = await db
 .from('profiles')
-.select('id,full_name')
+.select('id,full_name,avatar_url')
 .in('id',senderIds);
 
-const names = {};
+const members = {};
 (profiles||[]).forEach(p=>{
-names[p.id] = p.full_name || 'Church Member';
+members[p.id] = {
+name:p.full_name || 'Church Member',
+photo:safePhotoUrl(p.avatar_url)
+};
 });
 
 box.innerHTML = messages.map(x=>{
@@ -2702,10 +2704,22 @@ const leaderCanDelete =
 window.departmentChatLeaderDepartment===x.department;
 
 const canDelete = mine || leaderCanDelete;
+const member = members[x.sender_id] || {
+name:'Church Member',
+photo:''
+};
+
+const photo = member.photo ||
+'https://placehold.co/80x80?text=Member';
 
 return `
 <div style="padding:10px;margin-bottom:10px;border-bottom:1px solid #ddd;">
-<strong>${escapeHTML(names[x.sender_id] || 'Church Member')}</strong>
+<div style="display:flex;align-items:center;gap:10px;">
+<img src="${escapeHTML(photo)}"
+alt="Member profile"
+style="width:42px;height:42px;border-radius:50%;object-fit:cover;">
+<strong>${escapeHTML(member.name)}</strong>
+</div>
 <p style="white-space:pre-wrap;overflow-wrap:anywhere;">${escapeHTML(x.message)}</p>
 <small>${escapeHTML(new Date(x.created_at).toLocaleString())}</small>
 ${canDelete ? `
@@ -2721,6 +2735,7 @@ DELETE MESSAGE
 box.scrollTop = box.scrollHeight;
 status.textContent = 'Messages loaded.';
 }
+
 
 
 async function sendDepartmentMessage(){
