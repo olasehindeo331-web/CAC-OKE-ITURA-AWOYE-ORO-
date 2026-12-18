@@ -295,6 +295,38 @@ Loading members...
   </div>
 </section>
 
+<section id="departmentChat" class="hidden">
+<div class="card">
+<h2>Department Chat</h2>
+<p>Chat with members of the departments you belong to.</p>
+
+<label>Select Department</label>
+<select id="departmentChatSelect" onchange="loadDepartmentMessages()">
+<option value="">Loading your departments...</option>
+</select>
+
+<button class="secondary" onclick="loadDepartmentMessages()">
+REFRESH CHAT
+</button>
+
+<div id="departmentChatMessages"
+style="height:350px;overflow-y:auto;border:1px solid #ddd;padding:12px;border-radius:8px;margin-top:15px;">
+Your department messages will appear here.
+</div>
+
+<textarea
+id="departmentChatInput"
+placeholder="Write a message to your department..."
+></textarea>
+
+<button class="primary" onclick="sendDepartmentMessage()">
+SEND MESSAGE
+</button>
+
+<p id="departmentChatStatus" class="notice"></p>
+</div>
+</section>
+
 <section id="dashboard" class="hidden">
 <div class="card">
 <h2>Church Dashboard</h2>
