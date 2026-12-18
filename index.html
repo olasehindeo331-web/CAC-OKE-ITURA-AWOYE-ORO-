@@ -585,9 +585,11 @@ const profile=await getMemberProfile(userId);
 return profile?.avatar_url||'';
 }
 
+
 function showPage(page){
 pages.forEach(p=>el(p).classList.add('hidden'));
 el(page).classList.remove('hidden');
+
 if(page==='dashboard')loadAccount();
 if(page==='profile')loadProfile();
 if(page==='home'||page==='announcements')loadAnnouncements();
@@ -599,7 +601,9 @@ if(page==='notifications')loadNotifications();
 if(page==='messages')loadPrivateChats();
 if(page==='groups')loadChurchGroups();
 if(page==='members')loadMemberDirectory();
+if(page==='departmentChat')loadDepartmentChatSetup();
 }
+
 
 async function registerMember(){
 const name=el('regName').value.trim();
