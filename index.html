@@ -716,6 +716,35 @@ message('regMessage','SMS verification code sent. Enter the code below.');
 el('phoneOTP').classList.remove('hidden');
 }
 
+async function verifyPhoneOTP(){
+const identifier=el('regEmail').value.trim();
+const token=el('phoneOTP').value.trim();
+
+let phone=identifier.replace(/[\s()-]/g,'');
+
+if(phone.startsWith('0')){
+phone='+234'+phone.substring(1);
+}
+
+if(!token){
+message('regMessage','Enter the SMS verification code.');
+return;
+}
+
+const {error}=await db.auth.verifyOtp({
+phone,
+token,
+type:'sms'
+});
+
+if(error){
+message('regMessage',error.message);
+return;
+}
+
+message('regMessage','Phone number verified successfully. You can now log in.');
+}
+
 
 async function loginMember(){
 const email=el('loginEmail').value.trim();
