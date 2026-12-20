@@ -746,16 +746,55 @@ message('regMessage','Phone number verified successfully. You can now log in.');
 }
 
 
+
 async function loginMember(){
-const email=el('loginEmail').value.trim();
+const identifier=el('loginEmail').value.trim();
 const password=el('loginPassword').value;
+
+if(!identifier||!password){
+message('loginMessage','Enter your email or phone number and password.');
+return;
+}
+
 message('loginMessage','Signing in...');
-const {data,error}=await db.auth.signInWithPassword({email,password});
-if(error){message('loginMessage',error.message);return}
+
+const isEmail=identifier.includes('@');
+
+let loginDetails;
+
+if(isEmail){
+loginDetails={
+email:identifier,
+password
+};
+}else{
+let phone=identifier.replace(/[\s()-]/g,'');
+
+if(phone.startsWith('0')){
+phone='+234'+phone.substring(1);
+}
+
+if(!/^\+234[789][01]\d{8}$/.test(phone)){
+message('loginMessage','Enter a valid Nigerian phone number.');
+return;
+}
+
+loginDetails={
+phone,
+password
+};
+}
+
+const {data,error}=await db.auth.signInWithPassword(loginDetails);
+
+if(error){
+message('loginMessage',error.message);
+return;
+}
 
 await db.from('activity_logs').insert({
 user_id:data.user.id,
-actor_name:data.user.email,
+actor_name:data.user.email||data.user.phone,
 action:'Member login',
 details:'Signed in successfully'
 });
@@ -763,6 +802,7 @@ details:'Signed in successfully'
 currentUser=data.user;
 showPage('dashboard');
 }
+
 
 async function loadAccount(){
 const {data:{user}}=await db.auth.getUser();
